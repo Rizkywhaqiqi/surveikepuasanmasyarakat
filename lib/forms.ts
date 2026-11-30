@@ -12,3 +12,6 @@ export async function getQuestions(version:number){if(version===0)return legacy;
 function key(){const s=process.env.SESSION_SECRET;if(!s||s.length<32)throw Error('Missing session configuration');return new TextEncoder().encode(s)}
 export async function formToken(version:number){return new SignJWT({version}).setJti(randomUUID()).setProtectedHeader({alg:'HS256'}).setAudience('skm-form').setIssuedAt().setExpirationTime('2h').sign(key())}
 export async function readToken(token:string){const {payload}=await jwtVerify(token,key(),{algorithms:['HS256'],audience:'skm-form'});if(typeof payload.version!=='number'||!Number.isInteger(payload.version)||payload.version<0)throw Error('Invalid version');if(typeof payload.jti!=='string'||!/^[0-9a-f-]{36}$/i.test(payload.jti))throw Error('Invalid token');return {version:payload.version,tokenId:payload.jti}}
+
+import {bioSchema,defaults} from './biodata';
+export async function getBiodata(version:number){if(version===0)return defaults;const r=await db().query('SELECT biodata FROM skm.form_versions WHERE version=$1',[version]);if(!r.rows.length)throw Error('Versi tidak ditemukan');return r.rows[0].biodata===null?defaults:bioSchema.parse(r.rows[0].biodata)}
