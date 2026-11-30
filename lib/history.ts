@@ -45,13 +45,15 @@ export async function context(p:Params){
  return {version,versions,legacy,scoring,qs,year,month,period,unit,units,start,end,error,tab,search,sort,dir,page,order:sortMap[sort]+' '+dir+' NULLS LAST,response_id DESC',query,labels,href,params,rawStart:get('start'),rawEnd:get('end')};
 }
 export type Context=Awaited<ReturnType<typeof context>>;
-export async function metrics(c:Context,range?:[string,string]){
+export type ElementMetric={index:number,name:string,mean:number|null,converted:number|null};
+export type HistoryMetrics={total:number,valid:number,comments:number,elements:ElementMetric[],avg:number|null,index:number|null};
+export async function metrics(c:Context,range?:[string,string]):Promise<HistoryMetrics>{
  const [s,a]=await Promise.all([c.query("SELECT count(*)::int AS total,count(*) FILTER(WHERE score IS NOT NULL)::int AS valid,count(*) FILTER(WHERE nullif(btrim(comment),'') IS NOT NULL)::int AS comments FROM scored",[],range),c.query("SELECT e.key AS code,avg(CASE WHEN jsonb_typeof(e.value)='number' THEN (e.value #>> '{}')::numeric END)::float AS mean FROM scored CROSS JOIN LATERAL jsonb_each(answers) e WHERE score IS NOT NULL AND e.key=ANY($7::text[]) GROUP BY e.key",[],range)]);
  const map=new Map(a.rows.map(r=>[String(r.code),Number(r.mean)]));
  const elements=c.scoring.map((g,i)=>{const values=g.codes.map(k=>map.get(k));const mean=values.length&&values.every(v=>v!==undefined)?values.reduce<number>((n,v)=>n+(v??0),0)/values.length:null;return {index:i+1,name:g.group,mean,converted:mean===null?null:mean*25}});
  const avg=elements.length&&elements.every(e=>e.mean!==null)?elements.reduce((a,e)=>a+(e.mean??0),0)/elements.length:null;
  const index=avg===null?null:avg*25*(c.legacy?elements.length*0.111:1);
- return {...s.rows[0],elements,avg,index};
+ return {total:Number(s.rows[0].total),valid:Number(s.rows[0].valid),comments:Number(s.rows[0].comments),elements,avg,index};
 }
 export const searchWhere="($8::text='' OR strpos(lower(concat_ws(' ',id,unit,education,occupation,gender,age::text,day::text)),lower($8))>0)";
 export const feedbackWhere="nullif(btrim(comment),'') IS NOT NULL AND ($8::text='' OR strpos(lower(concat_ws(' ',unit,comment,day::text)),lower($8))>0)";
