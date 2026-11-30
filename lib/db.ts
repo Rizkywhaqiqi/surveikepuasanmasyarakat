@@ -12,7 +12,7 @@ export function db(){
  const value=process.env.DATABASE_CA_BASE64?.trim();
  let ca:string|undefined;
  if(value){try{ca=(value.includes('-----BEGIN CERTIFICATE-----')?value:Buffer.from(value,'base64').toString('utf8')).replace(/\\n/g,'\n');new X509Certificate(ca)}catch{throw Object.assign(new Error('Invalid CA certificate'),{code:'DB_CA_CONFIG'})}}
- pool=new Pool({connectionString:parsed.toString(),ssl:{rejectUnauthorized:true,...(ca?{ca}:{})},max:2,connectionTimeoutMillis:8000,idleTimeoutMillis:10000});
+ pool=new Pool({connectionString:parsed.toString(),ssl:{rejectUnauthorized:true,...(ca?{ca}:{})},max:2,connectionTimeoutMillis:8000,idleTimeoutMillis:10000,statement_timeout:12000,query_timeout:15000,lock_timeout:5000});
  pool.on('error',()=>console.error('[db] idle connection error'));
  return pool;
 }

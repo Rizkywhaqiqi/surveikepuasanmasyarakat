@@ -1,0 +1,1 @@
+'use client';export default function ErrorPage({reset}:{error:Error&{digest?:string},reset:()=>void}){return <main className="survey-wrap"><section className="panel"><h1 className="question">Kuesioner belum dapat dimuat</h1><p>Silakan coba lagi atau hubungi petugas pelayanan.</p><button className="primary" onClick={reset}>Coba lagi</button></section></main>}

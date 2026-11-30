@@ -1,4 +1,4 @@
-import {db} from './db';import {z} from 'zod';import {SignJWT,jwtVerify} from 'jose';
+import {db} from './db';import {randomUUID} from 'node:crypto';import {z} from 'zod';import {SignJWT,jwtVerify} from 'jose';
 export const questionSchema=z.object({code:z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),text:z.string().min(1).max(1000),group:z.string().min(1).max(150),type:z.enum(['rating4','rating10','text'])});
 export const questionsSchema=z.array(questionSchema).min(1).max(100).refine(q=>new Set(q.map(x=>x.code)).size===q.length,'Kode harus unik');
 export type Question=z.infer<typeof questionSchema>;
@@ -10,5 +10,5 @@ export const addresses=['Kepulauan Karimata','Pulau Maya','Seponti','Simpang Hil
 export async function activeVersion(){const r=await db().query('SELECT version FROM skm.activation WHERE effective_at<=now() ORDER BY effective_at DESC,id DESC LIMIT 1');return Number(r.rows[0]?.version??0)}
 export async function getQuestions(version:number){if(version===0)return legacy;const r=await db().query('SELECT questions FROM skm.form_versions WHERE version=$1',[version]);return questionsSchema.parse(r.rows[0]?.questions)}
 function key(){const s=process.env.SESSION_SECRET;if(!s||s.length<32)throw Error('Missing session configuration');return new TextEncoder().encode(s)}
-export async function formToken(version:number){return new SignJWT({version}).setProtectedHeader({alg:'HS256'}).setAudience('skm-form').setIssuedAt().setExpirationTime('2h').sign(key())}
-export async function readToken(token:string){const {payload}=await jwtVerify(token,key(),{algorithms:['HS256'],audience:'skm-form'});if(typeof payload.version!=='number'||!Number.isInteger(payload.version)||payload.version<0)throw Error('Invalid version');return payload.version}
+export async function formToken(version:number){return new SignJWT({version}).setJti(randomUUID()).setProtectedHeader({alg:'HS256'}).setAudience('skm-form').setIssuedAt().setExpirationTime('2h').sign(key())}
+export async function readToken(token:string){const {payload}=await jwtVerify(token,key(),{algorithms:['HS256'],audience:'skm-form'});if(typeof payload.version!=='number'||!Number.isInteger(payload.version)||payload.version<0)throw Error('Invalid version');if(typeof payload.jti!=='string'||!/^[0-9a-f-]{36}$/i.test(payload.jti))throw Error('Invalid token');return {version:payload.version,tokenId:payload.jti}}
