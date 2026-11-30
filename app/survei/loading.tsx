@@ -1,0 +1,1 @@
+export default function Loading(){return <main className="survey-wrap" role="status" aria-busy="true"><section className="panel"><h1>Memuat kuesioner</h1><p>Menyiapkan formulir pelayanan…</p><div className="skm-loading-panel" style={{height:160}}/></section></main>}

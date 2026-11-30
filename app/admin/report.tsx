@@ -1,11 +1,12 @@
 import {redirect} from 'next/navigation';
 import Link from 'next/link';
 import {session} from '@/lib/auth';
-import {db} from '@/lib/db';
+import {db} from '@/lib/db';import {unstable_cache} from 'next/cache';
 import {activeVersion,getQuestions,units as serviceUnits} from '@/lib/forms';
 import {HeartPulse,LayoutDashboard,Users,ChartColumn,Archive,MessageSquare,LogOut,ExternalLink,ClipboardCheck,ShieldCheck,Landmark} from 'lucide-react';
 import './dashboard.css';
 export const dynamic='force-dynamic';
+const aggregate=unstable_cache(async(sql:string,args:unknown[]=[])=>({rows:(await db().query(sql,args)).rows}),['skm-dashboard-aggregate-v2'],{revalidate:30,tags:['skm-aggregate']});
 type Params=Record<string,string|string[]|undefined>;
 const fmt=(n:number)=>new Intl.NumberFormat('id-ID').format(n);
 const score=(n:number|null,d=2)=>n===null?'—':n.toFixed(d).replace('.',',');
@@ -36,12 +37,12 @@ export default async function Admin({searchParams,history=false,section='overvie
  const args=legacy?[start,end,unit,!!filterError]:[start,end,unit,!!filterError,version];const cte=`WITH source AS (${base}), filtered AS (SELECT * FROM source WHERE ($1::date IS NULL OR day >= $1) AND ($2::date IS NULL OR day < $2) AND ($3::text='' OR unit=$3) AND NOT $4::boolean)`;
  const showAnalytics=history||section==='analytics';const showOverview=section==='overview'||history;const showRecords=history||section==='respondents';const showFeedback=history||section==='feedback';const empty=()=>Promise.resolve({rows:[]});
  const [summary,stats,dem,units,trend,options,comments,records]=await Promise.all([
- pool.query(cte+` SELECT count(*)::int AS total,avg(age) FILTER(WHERE age BETWEEN 0 AND 120)::float AS age,count(*) FILTER(WHERE nullif(btrim(comment),'') IS NOT NULL)::int AS comments FROM filtered`,args),
- pool.query(cte+` SELECT q.key AS code,avg((q.value #>> '{}')::numeric)::float AS mean,count(*)::int AS n FROM filtered CROSS JOIN LATERAL jsonb_each(answers) q WHERE jsonb_typeof(q.value)='number' GROUP BY q.key`,args),
- showAnalytics?pool.query(cte+` SELECT v.kind,v.label,count(*)::int AS total FROM filtered CROSS JOIN LATERAL (VALUES ('gender',gender),('education',education),('occupation',occupation),('address',address),('age',CASE WHEN age IS NULL OR age<0 OR age>120 THEN 'Tidak valid / kosong' WHEN age<=20 THEN '01 · ≤20' WHEN age<=30 THEN '02 · 21–30' WHEN age<=40 THEN '03 · 31–40' WHEN age<=50 THEN '04 · 41–50' WHEN age<=60 THEN '05 · 51–60' ELSE '06 · >60' END)) v(kind,label) GROUP BY v.kind,v.label ORDER BY v.kind,v.label`,args):empty(),
- showAnalytics?pool.query(cte+` SELECT unit,count(*)::int AS total FROM filtered GROUP BY unit ORDER BY total DESC,unit`,args):empty(),
- (showOverview||showAnalytics)?pool.query(cte+` SELECT to_char(date_trunc('month',day),'YYYY-MM') AS label,count(*)::int AS total FROM filtered WHERE day IS NOT NULL GROUP BY 1 ORDER BY 1 DESC LIMIT 12`,args):empty(),
- legacy?pool.query(`SELECT DISTINCT coalesce(nullif(btrim(survey_purpose),''),'Tidak diisi') AS unit FROM public.respondents ORDER BY 1`):pool.query(`SELECT DISTINCT service_unit AS unit FROM skm.submissions WHERE format_version=$1 ORDER BY 1`,['skm-v'+version]),
+ aggregate(cte+` SELECT count(*)::int AS total,avg(age) FILTER(WHERE age BETWEEN 0 AND 120)::float AS age,count(*) FILTER(WHERE nullif(btrim(comment),'') IS NOT NULL)::int AS comments FROM filtered`,args),
+ aggregate(cte+` SELECT q.key AS code,avg((q.value #>> '{}')::numeric)::float AS mean,count(*)::int AS n FROM filtered CROSS JOIN LATERAL jsonb_each(answers) q WHERE jsonb_typeof(q.value)='number' GROUP BY q.key`,args),
+ showAnalytics?aggregate(cte+` SELECT v.kind,v.label,count(*)::int AS total FROM filtered CROSS JOIN LATERAL (VALUES ('gender',gender),('education',education),('occupation',occupation),('address',address),('age',CASE WHEN age IS NULL OR age<0 OR age>120 THEN 'Tidak valid / kosong' WHEN age<=20 THEN '01 · ≤20' WHEN age<=30 THEN '02 · 21–30' WHEN age<=40 THEN '03 · 31–40' WHEN age<=50 THEN '04 · 41–50' WHEN age<=60 THEN '05 · 51–60' ELSE '06 · >60' END)) v(kind,label) GROUP BY v.kind,v.label ORDER BY v.kind,v.label`,args):empty(),
+ showAnalytics?aggregate(cte+` SELECT unit,count(*)::int AS total FROM filtered GROUP BY unit ORDER BY total DESC,unit`,args):empty(),
+ (showOverview||showAnalytics)?aggregate(cte+` SELECT to_char(date_trunc('month',day),'YYYY-MM') AS label,count(*)::int AS total FROM filtered WHERE day IS NOT NULL GROUP BY 1 ORDER BY 1 DESC LIMIT 12`,args):empty(),
+ legacy?aggregate(`SELECT DISTINCT coalesce(nullif(btrim(survey_purpose),''),'Tidak diisi') AS unit FROM public.respondents ORDER BY 1`):aggregate(`SELECT DISTINCT service_unit AS unit FROM skm.submissions WHERE format_version=$1 ORDER BY 1`,['skm-v'+version]),
  showFeedback?pool.query(cte+` SELECT id,to_char(day,'DD/MM/YYYY') AS day,unit,comment FROM filtered WHERE nullif(btrim(comment),'') IS NOT NULL ORDER BY day DESC NULLS LAST,id DESC LIMIT 10`,args):empty(),
  showRecords?pool.query(cte+` SELECT id,to_char(day,'DD/MM/YYYY') AS day,unit,age,education,occupation FROM filtered ORDER BY day DESC NULLS LAST,id DESC LIMIT 20`,args):empty()
  ]);
