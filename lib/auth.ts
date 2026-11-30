@@ -1,0 +1,5 @@
+import {cookies} from 'next/headers';import {SignJWT,jwtVerify} from 'jose';
+function key(){const s=process.env.SESSION_SECRET;if(!s||s.length<32)throw new Error('SESSION_SECRET belum aman');return new TextEncoder().encode(s)}
+export async function session(){try{const t=(await cookies()).get('skm_session')?.value;if(!t)return null;const {payload}=await jwtVerify(t,key(),{algorithms:['HS256'],issuer:'skm',audience:'admin'});return typeof payload.sub==='string'?payload.sub:null}catch{return null}}
+export async function login(id:string){const t=await new SignJWT({}).setProtectedHeader({alg:'HS256'}).setSubject(id).setIssuer('skm').setAudience('admin').setIssuedAt().setExpirationTime('8h').sign(key());(await cookies()).set('skm_session',t,{httpOnly:true,sameSite:'strict',secure:process.env.NODE_ENV==='production',path:'/',maxAge:28800})}
+export function sameOrigin(req:Request){const o=req.headers.get('origin');return o===new URL(req.url).origin||o===`https://${req.headers.get('host')}`}

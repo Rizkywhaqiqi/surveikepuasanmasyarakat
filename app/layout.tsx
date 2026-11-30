@@ -1,0 +1,3 @@
+import './globals.css';import Link from 'next/link';import type {Metadata} from 'next';
+export const metadata:Metadata={title:'Survei Kepuasan Masyarakat | RSUD Sultan Muhammad Jamaludin I',description:'Survei pelayanan masyarakat RSUD Sultan Muhammad Jamaludin I'};
+export default function Layout({children}:{children:React.ReactNode}){return <html lang="id"><body><header className="site-header"><Link href="/" className="brand"><img src="/survey-mark.svg" alt="Ikon survei"/><span><b>RSUD Sultan Muhammad Jamaludin I</b><small>Survei Kepuasan Masyarakat</small></span></Link><nav><Link href="/">Beranda</Link><Link href="/admin">Admin</Link></nav></header>{children}<footer>RSUD Sultan Muhammad Jamaludin I · Survei Kepuasan Masyarakat</footer></body></html>}

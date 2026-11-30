@@ -1,0 +1,1 @@
+import {cookies} from 'next/headers';import {sameOrigin} from '@/lib/auth';export async function POST(req:Request){if(!sameOrigin(req))return new Response(null,{status:403});(await cookies()).delete('skm_session');return new Response(null,{status:303,headers:{Location:'/admin/login'}})}

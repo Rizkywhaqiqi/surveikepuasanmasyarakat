@@ -1,0 +1,97 @@
+[
+  {
+    "code": "2537173",
+    "text": "Informasi pelayanan tersedia melalui media elektronik maupun nonelektronik",
+    "group": "Persyaratan"
+  },
+  {
+    "code": "2537175",
+    "text": "Persyaratan yang diminta sesuai dengan yang diinformasikan",
+    "group": "Persyaratan"
+  },
+  {
+    "code": "2537180",
+    "text": "Standar dan prosedur layanan diinformasikan dengan jelas",
+    "group": "Sistem, Mekanisme, dan Prosedur"
+  },
+  {
+    "code": "2537182",
+    "text": "Prosedur/Alur layanan mudah dipahami dan dilakukan",
+    "group": "Sistem, Mekanisme, dan Prosedur"
+  },
+  {
+    "code": "2537186",
+    "text": "Jangka waktu layanan sesuai dengan yang diinformasikan",
+    "group": "Waktu Penyelesaian"
+  },
+  {
+    "code": "2537190",
+    "text": "Biaya layanan sesuai dengan yang diinformasikan",
+    "group": "Biaya/Tarif"
+  },
+  {
+    "code": "2537193",
+    "text": "Produk layanan yang diterima sesuai dengan yang dipublikasikan",
+    "group": "Produk Spesifikasi jenis pelayanan"
+  },
+  {
+    "code": "2537196",
+    "text": "Aplikasi sistem pelayanan merespon kebutuhan dengan cepat (membuka halaman, konten, pencarian informasi, unduh/unggah)",
+    "group": "Kompetensi pelaksana"
+  },
+  {
+    "code": "2537200",
+    "text": "Fitur pada aplikasi sistem layanan mudah digunakan",
+    "group": "Perilaku pelaksana"
+  },
+  {
+    "code": "2537205",
+    "text": "Layanan konsultasi dan pengaduan mudah diakses",
+    "group": "Penanganan Pengaduan, Saran dan Masukan"
+  },
+  {
+    "code": "2537209",
+    "text": "Sistem layanan online nyaman dan mudah digunakan",
+    "group": "Sarana dan Prasarana"
+  },
+  {
+    "code": "2537213",
+    "text": "Saya dilayani secara adil tanpa diskriminasi",
+    "group": "Diskriminasi Layanan"
+  },
+  {
+    "code": "2537219",
+    "text": "Layanan diberikan sesuai prosedur tanpa adanya kecurangan",
+    "group": "Kecurangan Pelayanan"
+  },
+  {
+    "code": "2537221",
+    "text": "Pelayanan diberikan tanpa imbalan uang, barang, atau fasilitas di luar aturan",
+    "group": "Penerimaan Di Luar Ketentuan"
+  },
+  {
+    "code": "2537223",
+    "text": "Tidak ada pungutan liar (pungli) dalam pelayanan",
+    "group": "Pungutan Liar"
+  },
+  {
+    "code": "2537225",
+    "text": "Tidak ada percaloan/perantara tidak resmi dalam pelayanan",
+    "group": "Percaloan"
+  },
+  {
+    "code": "2537226",
+    "text": "Kritik dan Saran",
+    "group": "Penutup"
+  },
+  {
+    "code": "2537227",
+    "text": "Pada skala 1 sampai 10, di mana 1 berarti tidak percaya sama sekali dan 10 berarti sangat percaya, seberapa besar tingkat kepercayaan Anda terhadap pemerintah pusat?",
+    "group": "Penutup"
+  },
+  {
+    "code": "2537228",
+    "text": "Pada skala 1 sampai 10, di mana 1 berarti tidak percaya sama sekali dan 10 berarti sangat percaya, seberapa besar tingkat kepercayaan Anda terhadap pemerintah daerah?",
+    "group": "Penutup"
+  }
+]
