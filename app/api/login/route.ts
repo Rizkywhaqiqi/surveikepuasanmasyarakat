@@ -1,3 +1,4 @@
+import {getCloudflareContext} from '@opennextjs/cloudflare';
 import bcrypt from 'bcryptjs';
 import {db} from '@/lib/db';
 import {login,sameOrigin} from '@/lib/auth';
@@ -8,6 +9,8 @@ export async function POST(req:Request){
  try{
   const f=await req.formData(),u=String(f.get('username')||'').trim(),p=String(f.get('password')||'');
   if(!u||u.length>50||!p||Buffer.byteLength(p)>72)return fail(400,'Periksa username dan password.');
+  stage='rate-limit';
+  if(process.env.NODE_ENV==='production'){const {env}=await getCloudflareContext({async:true});const limiter=(env as unknown as {LOGIN_LIMITER?:{limit(input:{key:string}):Promise<{success:boolean}>}}).LOGIN_LIMITER;if(limiter){const ip=req.headers.get('cf-connecting-ip')||'unknown';if(!(await limiter.limit({key:ip})).success)return fail(429,'Terlalu banyak percobaan login. Coba lagi dalam satu menit.');}}
   stage='database';
   const r=await db().query('SELECT id,password FROM public.admin WHERE username=$1 LIMIT 2',[u]);
   stage='password';

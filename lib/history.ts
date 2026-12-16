@@ -1,7 +1,7 @@
 import {db} from './db';
 import {getFormConfig} from './forms';import {unstable_cache} from 'next/cache';
 // Only aggregate queries call this cache. No respondent rows, comments or personal data.
-const cachedAggregate=unstable_cache(async(sql:string,args:unknown[])=>({rows:(await db().query(sql,args)).rows}),['skm-aggregate-v3'],{revalidate:30,tags:['skm-aggregate']});
+const cachedAggregate=unstable_cache(async(sql:string,args:unknown[])=>({rows:(await db().query(sql,args)).rows}),['skm-aggregate-v3'],{revalidate:60,tags:['skm-aggregate']});
 export type Params=Record<string,string|string[]|undefined>;
 export const tabs=[['overview','Ringkasan'],['elements','Analisis unsur'],['demography','Demografi'],['respondents','Responden'],['feedback','Kritik & saran']] as const;
 export const periods=[['all','Semua periode'],['year','Tahunan'],['month','Bulanan'],['q1','Triwulan I'],['q2','Triwulan II'],['q3','Triwulan III'],['q4','Triwulan IV'],['s1','Semester I'],['s2','Semester II'],['custom','Rentang tanggal']] as const;
