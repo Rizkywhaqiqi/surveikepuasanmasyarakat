@@ -22,7 +22,6 @@ const c={version,legacy,unit,labels:(_kind:string,value:string)=>value};
  }
  return download(new Uint8Array(await book.xlsx.writeBuffer()),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',base+'.xlsx')}
  const monthly=monthlySeries(data.monthly);
- const mix=unitSeries(demo.filter(r=>r.kind==='unit').map(r=>({label:String(r.label),total:Number(r.total)})));
  const {PDFDocument,StandardFonts,rgb}=await import('pdf-lib');const pdf=await PDFDocument.create();pdf.setTitle('Laporan Indeks Kepuasan Masyarakat');const font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);const green=rgb(.09,.36,.24),ink=rgb(.12,.18,.15),muted=rgb(.35,.42,.38),line=rgb(.88,.92,.89);let page=pdf.addPage([595.28,841.89]),y=0;
  const text=(v:unknown,x:number,at:number,size=10,b=false,color=ink)=>page.drawText(clean(v),{x,y:at,size,font:b?bold:font,color});
  const rule=(at:number)=>page.drawLine({start:{x:36,y:at},end:{x:page.getWidth()-36,y:at},thickness:.6,color:line});
@@ -55,44 +54,51 @@ const c={version,legacy,unit,labels:(_kind:string,value:string)=>value};
   });
   y=floor-27;
  }
- section('Distribusi unit pelayanan');paragraph(unitNote,9);
- if(!mix.length)paragraph('Belum ada data pada filter ini.');
- else {
-  ensure(38);
-  let x=36;const area=page.getWidth()-72;
-  mix.forEach(r=>{const width=area*r.share;page.drawRectangle({x,y:y-14,width,height:14,color:chartColor(r.color)});x+=width});
-  y-=31;
-  for(const r of mix){
-   const lines=wrap(r.label,350,9),height=lines.length*13+7;
-   ensure(height);
-   page.drawRectangle({x:36,y:y-1,width:8,height:8,color:chartColor(r.color)});
-   lines.forEach((l,i)=>text(l,51,y-i*13,9));
-   const value=fmt(r.total)+' | '+shareLabel(r.share);
-   text(value,page.getWidth()-36-bold.widthOfTextAtSize(value,9),y,9,true);
-   y-=height;
+ const piePalette=['#12665D','#D5A234','#5384B0','#E98178','#72AE9A','#8464A5','#667A8C','#D09A68','#5B8D54','#B65A79','#8D9DAA','#B8B16A'];
+ function pie(title:string,rows:{label:string,total:number}[],multiple=false){
+  const valid=rows.filter(r=>Number.isFinite(r.total)&&r.total>0);
+  const total=valid.reduce((n,r)=>n+r.total,0);
+  if(!total){section(title);paragraph('Belum ada data pada filter ini.',9);return}
+  const legend=valid.map((r,i)=>({r,color:chartColor(piePalette[i%piePalette.length]),lines:wrap(r.label,196,9)}));
+  const legendHeight=legend.reduce((n,r)=>n+Math.max(24,r.lines.length*12+13),0);
+  // Keep each pie together with at least the first legend entries; paginate longer legends.
+  ensure(230);section(title);
+  if(multiple)paragraph('Persentase irisan berdasarkan total pilihan, bukan total responden.',9);
+  const cx=132,cy=y-88,radius=74;
+  let theta=Math.PI/2;
+  for(let i=0;i<valid.length;i++){
+   const r=valid[i],arc=r.total/total*Math.PI*2;
+   if(arc>=Math.PI*2-1e-8){page.drawCircle({x:cx,y:cy,size:radius,color:legend[i].color});theta+=arc;continue}
+   // Vector wedges, subdivided into short chords for reliable PDF rendering.
+   const steps=Math.max(2,Math.ceil(arc/(Math.PI/90)));
+   const points=Array.from({length:steps+1},(_,j)=>{const t=theta+arc*j/steps;return [cx+radius*Math.cos(t),cy+radius*Math.sin(t)]});
+   // drawSvgPath uses SVG coordinates (positive Y downward).
+   const path='M 0 0 '+points.map(([x,yy])=>'L '+(x-cx).toFixed(4)+' '+(cy-yy).toFixed(4)).join(' ')+' Z';
+   page.drawSvgPath(path,{x:cx,y:cy,color:legend[i].color,borderColor:rgb(1,1,1),borderWidth:.6});
+   theta+=arc;
   }
+  let ly=y-5;
+  for(let i=0;i<legend.length;i++){
+   const item=legend[i],height=Math.max(24,item.lines.length*12+13);
+   if(ly-height<48){next();section(title+' (lanjutan)');ly=y-5}
+   page.drawRectangle({x:224,y:ly-2,width:9,height:9,color:item.color});
+   item.lines.forEach((line,i)=>text(line,240,ly-i*12,9));
+   const value=fmt(item.r.total)+' | '+shareLabel(item.r.total/total);
+   text(value,240,ly-item.lines.length*12,9,true);
+   ly-=height;
+  }
+  y=legendHeight<=y-53?Math.min(y-174,ly-10):ly-10;
+  y=Math.max(48,y);
  }
- next();section('Profil responden');paragraph('Distribusi biodata berdasarkan versi, periode dan unit pelayanan terpilih. Persentase dihitung terhadap seluruh responden. Pada pilihan ganda, jumlah persentase dapat melebihi 100%.',9);
+ section('Distribusi unit pelayanan');paragraph(unitNote,9);
+ pie('Proporsi unit pelayanan',demo.filter(r=>r.kind==='unit'));
+ next();section('Profil responden');paragraph('Diagram lingkaran berdasarkan versi, periode dan unit pelayanan terpilih. Jumlah dan persentase disajikan pada legenda. Untuk pilihan ganda, persentase irisan menggunakan total pilihan.',9);
  for(const [key,label] of groups){
   if(key==='unit')continue;
   const rows=demo.filter(r=>r.kind===key);
   if(key==='age'){const order=['<=20 tahun','21-30 tahun','31-40 tahun','41-50 tahun','51-60 tahun','>60 tahun','Tidak valid / kosong'];rows.sort((a,b)=>order.indexOf(a.label)-order.indexOf(b.label))}
   else rows.sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label,'id'));
-  ensure(90);section(label);
-  if(!rows.length){paragraph('Belum ada data pada filter ini.',9);continue}
-  const barWidth=page.getWidth()-72-205-105;
-  for(const r of rows){
-   const lines=wrap(r.label,193,9),height=Math.max(25,lines.length*12+10);
-   ensure(height+5);
-   const proportion=m.total?Math.min(1,r.total/m.total):0;
-   lines.forEach((l,i)=>text(l,36,y-i*12,9));
-   page.drawRectangle({x:241,y:y-4,width:barWidth,height:9,color:line});
-   if(proportion>0)page.drawRectangle({x:241,y:y-4,width:barWidth*proportion,height:9,color:chartColor('#12665D')});
-   const value=fmt(r.total)+' | '+shareLabel(proportion);
-   text(value,page.getWidth()-36-bold.widthOfTextAtSize(value,9),y,9,true);
-   y-=height;
-  }
-  y-=8;
+  pie(label,rows,label.includes('(pilihan ganda)'));
  }
  section('Analisis unsur pelayanan');table(elements,[229,70,72,70,82],8);const low=m.elements.filter(e=>e.mean!==null).sort((a,b)=>(a.mean??0)-(b.mean??0))[0];if(low)paragraph('Prioritas evaluasi: '+low.name+' (rata-rata '+dec(low.mean)+').');
  for(const [k,l] of groups){section(l);table([['Kategori','Jumlah','Persentase (%)'],...demo.filter(r=>r.kind===k).map(r=>[c.labels(k,String(r.label)),Number(r.total),m.total?Number(r.total)/m.total*100:0])],[303,100,120])}

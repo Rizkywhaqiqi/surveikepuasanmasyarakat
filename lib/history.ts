@@ -25,7 +25,8 @@ export async function context(p:Params){
  const keys=scoring.flatMap(g=>g.codes);const commentKeys=legacy?[]:qs.filter(q=>q.type==='text').map(q=>q.code);
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Pontianak',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const year=number(get('year'),1900,2100,Number(today.slice(0,4))),month=number(get('month'),1,12,Number(today.slice(5,7)));
- const period=periods.some(x=>x[0]===get('period'))?get('period'):'all';
+ const currentSemester=Number(today.slice(5,7))<=6?'s1':'s2';
+ const period=periods.some(x=>x[0]===get('period'))?get('period'):currentSemester;
  const unit=get('unit').slice(0,150),search=get('q').trim().slice(0,150);
  const tab=tabs.some(x=>x[0]===get('tab'))?get('tab'):'overview';
  let start:string|null=null,end:string|null=null,error='';
@@ -41,7 +42,7 @@ export async function context(p:Params){
  const aggregate=async(sql:string,range?:[string,string])=>cachedAggregate(cte+' '+sql,range?[...range,...args.slice(2)]:args);
  const labels=(kind:string,value:string)=>bio.find(f=>f.key===kind)?.options.find(o=>o.value===value)?.label??value;
  const units=Array.from(new Set([...unitOptions,...(bio.find(f=>f.key==='unit')?.options.map(o=>o.value)??[])]));
- const params=new URLSearchParams();for(const k of ['version','unit','period','year','month','start','end','tab','q','sort','dir','page']){const v=get(k);if(v)params.set(k,v)}params.set('version',String(version));params.set('tab',tab);
+ const params=new URLSearchParams();for(const k of ['version','unit','period','year','month','start','end','tab','q','sort','dir','page']){const v=get(k);if(v)params.set(k,v)}params.set('version',String(version));params.set('tab',tab);params.set('period',period);params.set('year',String(year));params.set('month',String(month));
  const href=(changes:Record<string,string>)=>{const next=new URLSearchParams(params);for(const [k,v] of Object.entries(changes)){if(v)next.set(k,v);else next.delete(k)}return '/admin/history?'+next.toString()};
  const sortMap:Record<string,string>={date:'day',unit:'unit',age:'age',education:'education',occupation:'occupation',score:'score',id:'response_id'};
  const sort=Object.hasOwn(sortMap,get('sort'))?get('sort'):'date',dir=get('dir')==='asc'?'asc':'desc';
