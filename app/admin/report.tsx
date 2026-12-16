@@ -22,7 +22,7 @@ export default async function Admin({searchParams,history=false,section='overvie
  const p=await searchParams;const get=(k:string)=>typeof p[k]==='string'?p[k] as string:'';
  const now=new Date();const local=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Pontianak',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
  const currentYear=Number(local.slice(0,4))||now.getUTCFullYear();const currentMonth=Number(local.slice(5,7))||now.getUTCMonth()+1;
- const active=await activeVersion();const requested=get('version');const available=await aggregate('SELECT version FROM skm.form_versions ORDER BY version');const versions=[0,...available.rows.map(r=>Number(r.version))];const version=requested&&versions.includes(Number(requested))?Number(requested):active;const legacy=version===0;const questions=await getQuestions(version);const period=periods.some(x=>x[0]===get('period'))?get('period'):'all';
+ const active=await activeVersion();const requested=get('version');const available=await aggregate('SELECT version FROM skm.form_versions ORDER BY version');const versions=[0,...available.rows.map(r=>Number(r.version))];const version=requested&&versions.includes(Number(requested))?Number(requested):active;const legacy=version===0;const questions=await getQuestions(version);const period=periods.some(x=>x[0]===get('period'))?get('period'):(section==='overview'&&!history?'tahunan':'all');
  const year=Number(get('year'))>=1900&&Number(get('year'))<=2100&&Number.isInteger(Number(get('year')))?Number(get('year')):currentYear;
  const month=Number(get('month'))>=1&&Number(get('month'))<=12&&Number.isInteger(Number(get('month')))?Number(get('month')):currentMonth;
  let start:string|null=null,end:string|null=null;
