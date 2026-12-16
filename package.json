@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:worker": "opennextjs-cloudflare build",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "next": "^16.0.0",
@@ -18,8 +21,7 @@
     "jose": "^6.0.0",
     "lucide-react": "^0.468.0",
     "pdf-lib": "^1.17.1",
-    "exceljs": "^4.4.0",
-    "sharp": "^0.34.5"
+    "exceljs": "^4.4.0"
   },
   "devDependencies": {
     "typescript": "^5.7.0",
@@ -28,6 +30,8 @@
     "@types/react-dom": "^19.0.0",
     "@types/pg": "^8.11.0",
     "tailwindcss": "^4.0.0",
-    "@tailwindcss/postcss": "^4.0.0"
+    "@tailwindcss/postcss": "^4.0.0",
+    "@opennextjs/cloudflare": "^1.21.0",
+    "wrangler": "^4.173.1"
   }
 }

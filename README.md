@@ -1,6 +1,7 @@
-# Survei Kepuasan Masyarakat RSUD SMJ I
+# Survei Kepuasan Masyarakat
 
-Next.js, TypeScript, Tailwind, PostgreSQL (Aiven). New survey data lives in skm.submissions; historical public tables are read-only in this app. Configure DATABASE_URL, DATABASE_CA_BASE64 and SESSION_SECRET in Vercel before use. Run npm install and npm run build. Preview only until security and database integration testing is complete.
+Next.js, TypeScript, PostgreSQL (Neon), and Cloudflare Workers (OpenNext). The production database is dbsurvei. Legacy responses are stored in public; modern responses and published form versions are stored in skm. Do not commit database dumps or credentials.
 
-## Survey versions
-SKM v.0 = historical public tables (read-only). SKM v.1 = skm.submissions with format_version `skm-v1`. Farmasi is a service unit, not a version. The old `farmasi-v1` identifier is accepted for read compatibility.
+## Build and deploy
+
+Use Node.js 22.22.0 or compatible. Run `npm install`, `npm run typecheck`, `npm run build:worker`, and `npx wrangler deploy --dry-run`. Configure DATABASE_URL (pooled Neon connection) and SESSION_SECRET as Worker runtime secrets. Use `npx opennextjs-cloudflare deploy` after the build. Preview must use an isolated Neon branch. Do not enable production traffic before runtime tests.

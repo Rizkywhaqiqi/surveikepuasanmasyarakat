@@ -2,8 +2,7 @@ import {session} from '@/lib/auth';
 import {context,metrics,quality,dec,fmt} from '@/lib/history';
 import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 import ExcelJS from 'exceljs';
-import {readFile} from 'node:fs/promises';
-import path from 'node:path';
+import {logoPng} from '@/lib/logo';
 export const dynamic='force-dynamic';export const runtime='nodejs';export const maxDuration=60;
 type Cell=string|number|null;type Row=Cell[];
 const cell=(x:unknown)=>{let s=String(x??'');if(/^[\s]*[=+@-]/.test(s)||/^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
@@ -40,7 +39,7 @@ export async function GET(req:Request){
  const pdf=await PDFDocument.create();pdf.setTitle('Laporan Indeks Kepuasan Masyarakat');const font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);const green=rgb(.09,.36,.24),ink=rgb(.12,.18,.15),muted=rgb(.35,.42,.38),line=rgb(.88,.92,.89);let page=pdf.addPage([595.28,841.89]),y=0;
  const text=(v:unknown,x:number,at:number,size=10,b=false,color=ink)=>page.drawText(clean(v),{x,y:at,size,font:b?bold:font,color});
  const rule=(at:number)=>page.drawLine({start:{x:36,y:at},end:{x:page.getWidth()-36,y:at},thickness:.6,color:line});
- let logo:Awaited<ReturnType<typeof pdf.embedPng>>|undefined;try{const sharp=(await import('sharp')).default;logo=await pdf.embedPng(await sharp(await readFile(path.join(process.cwd(),'public/logo-kayong-utara.webp'))).resize({width:120}).png().toBuffer())}catch{/* logo optional when asset cannot be decoded */}
+ let logo:Awaited<ReturnType<typeof pdf.embedPng>>|undefined;try{logo=await pdf.embedPng(logoPng)}catch{/* logo optional */}
  function header(){const w=page.getWidth(),h=page.getHeight();if(logo)page.drawImage(logo,{x:36,y:h-78,width:33,height:40});text('PEMERINTAH KABUPATEN KAYONG UTARA',78,h-47,10,true,green);text('RSUD Sultan Muhammad Jamaludin I',78,h-64,14,true);page.drawLine({start:{x:36,y:h-88},end:{x:w-36,y:h-88},thickness:2,color:green});y=h-109}
  function next(landscape=false){page=pdf.addPage(landscape?[841.89,595.28]:[595.28,841.89]);header()}
  function ensure(height:number){if(y-height<48)next(page.getWidth()>page.getHeight())}
