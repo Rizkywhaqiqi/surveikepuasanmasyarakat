@@ -37,3 +37,31 @@ body:not(:has(.skm-admin)) .primary{background:#12665d;color:#fff}body:not(:has(
 .kiosk-footer{padding:12px 0}
 .survey-wrap{min-height:100vh;min-height:100dvh}
 @media(max-height:550px) and (orientation:landscape){.kiosk-welcome{gap:8px;padding:8px 0}.kiosk-logo{width:45px}.kiosk-welcome h1{font-size:36px}.kiosk-description{margin:0}.kiosk-start{min-height:58px;font-size:22px;padding:10px 20px}.kiosk-footer{padding:4px 0}}
+
+/* Kiosk v2 — scoped public experience, no JS animation or external assets. */
+.kiosk-v2{position:relative;isolation:isolate;grid-template-rows:auto 1fr auto;gap:12px;background:radial-gradient(ellipse at 92% 5%,#d8eee6 0,transparent 40%),radial-gradient(ellipse at 0% 90%,#fdf1c7 0,transparent 35%),#f0f7f5;overflow:hidden}
+.kiosk-brandline{display:flex;align-items:center;gap:13px;text-align:left;justify-self:center;max-width:100%;padding:10px 16px;background:#ffffffd9;border:1px solid #c3dcd3;border-radius:18px}
+.kiosk-brandline .kiosk-logo{width:46px;flex-shrink:0}.kiosk-brandline strong{font-size:clamp(12px,1.8vw,17px);line-height:1.35;display:block}.kiosk-brandline small{display:block;font-size:12px;color:#466762;margin-top:3px}
+.kiosk-v2 .kiosk-welcome{gap:18px;width:min(100%,820px);padding:16px 0}.kiosk-emblem{width:clamp(150px,28vw,230px);line-height:0}.kiosk-emblem svg{width:100%;height:auto}
+.kiosk-tag{background:#b4e0d3;color:#153d3b;font-size:11px;letter-spacing:.12em;font-weight:800;padding:8px 14px;border-radius:30px}
+.kiosk-v2 h1{font-size:clamp(36px,6vw,74px);line-height:1.06;font-weight:850;letter-spacing:-.055em}.kiosk-v2 h1 em{font-style:normal;color:#12665d}.kiosk-v2 .kiosk-description{max-width:500px;margin:0 0 4px}
+.kiosk-v2 .kiosk-start{width:min(100%,390px);min-height:76px;justify-content:space-between;padding:20px 26px;box-shadow:5px 5px 0 #153d3b;border-radius:16px}.kiosk-v2 .kiosk-start:hover{background:#0c5049}
+.kiosk-trust{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;color:#466762;font-size:13px}.kiosk-trust span{display:flex;align-items:center;gap:6px}
+.survey-kiosk{background:linear-gradient(155deg,#dcefe8,#f0f7f5 45%,#f9f2db);padding:clamp(12px,3vw,36px)}
+body:not(:has(.skm-admin)) .survey-kiosk .panel{border:1px solid #bbd5ca;box-shadow:0 12px 36px #153d3b12;border-radius:24px;width:min(100%,960px);padding:clamp(18px,4vw,40px)}
+.survey-kiosk .survey-top{margin-top:0;padding-bottom:16px;border-bottom:1px solid #e1ebe7}.survey-kiosk .survey-brand{display:flex;align-items:center;gap:10px}.survey-kiosk .survey-brand b{display:block;font-size:15px}.survey-kiosk .survey-brand small{display:block;font-size:12px;color:#466762}
+.survey-kiosk .survey-progress{font-size:13px;font-weight:700;color:#466762}.survey-kiosk .track{border:0!important;border-radius:20px!important;background:#dfede6!important;height:10px!important;margin-bottom:24px}.survey-kiosk .track div{border-radius:20px}
+.survey-kiosk .step h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.035em}.survey-kiosk .step-intro{color:#466762;margin-top:8px;line-height:1.55;font-size:15px}
+.survey-kiosk .question{font-size:clamp(23px,3.6vw,38px);letter-spacing:-.025em;line-height:1.35;margin:18px 0 24px}
+.survey-kiosk .eyebrow{display:table;background:#e1f2eb;border-radius:24px;padding:7px 12px;margin:auto;color:#12665d}
+body:not(:has(.skm-admin)) .survey-kiosk .choice{border:2px solid #d6e5dd;border-radius:18px;box-shadow:none;min-height:130px;gap:8px;padding:18px 10px;background:var(--rating-bg,#fff);color:var(--rating-ink,#153d3b)}
+body:not(:has(.skm-admin)) .survey-kiosk .choice.selected{border-color:#12665d;outline:2px solid #12665d;outline-offset:2px;box-shadow:0 4px 0 #12665d}
+.survey-kiosk .choice strong{font-size:16px;line-height:1.2}.survey-kiosk .choice small{font-weight:700;color:#466762;min-height:18px}
+.survey-kiosk .scale .choice{min-height:62px;font-size:22px;font-weight:800;background:#fff}.survey-kiosk .scale-note{display:flex;justify-content:space-between;gap:12px;color:#466762;font-size:13px;margin:8px 0}
+body:not(:has(.skm-admin)) .survey-kiosk input:not([type=checkbox]):not([type=radio]),body:not(:has(.skm-admin)) .survey-kiosk select,body:not(:has(.skm-admin)) .survey-kiosk textarea{border:1.5px solid #a9c6bb;border-radius:12px;background:#fbfdfc;min-height:52px;font-size:16px}
+.survey-kiosk .actions{border-top:1px solid #e1ebe7;padding-top:20px;margin-top:28px}.survey-kiosk .actions button{min-height:56px;font-size:16px}.survey-kiosk .actions .primary{flex:1;max-width:60%}
+.survey-kiosk .survey-error{margin-top:18px;padding:14px;border-radius:12px;background:#fff1ed;color:#9e3025;border:1px solid #efb2aa}
+.survey-kiosk .thanks svg{color:#12665d}.survey-kiosk .thanks h1{font-size:clamp(32px,5vw,48px);letter-spacing:-.04em}.survey-kiosk .thanks .primary{min-height:56px}
+.survey-loading{display:grid;justify-items:center;gap:14px;text-align:center}.survey-loading-icon{width:42px;height:42px;border:4px solid #d8ebe3;border-top-color:#12665d;border-radius:50%;animation:kiosk-spin .85s linear infinite}@keyframes kiosk-spin{to{transform:rotate(360deg)}}
+@media(max-width:650px){.kiosk-v2 .kiosk-welcome{gap:14px}.kiosk-v2 .kiosk-start{min-height:68px}.survey-kiosk .survey-brand b{font-size:13px}.survey-kiosk .survey-top button{font-size:12px;padding:8px 10px}.survey-kiosk .question{font-size:clamp(22px,5.7vw,30px)}.survey-kiosk .choice strong{font-size:15px}.survey-kiosk .actions button{font-size:14px}.survey-kiosk .choices{gap:10px}}
+@media(max-height:550px) and (orientation:landscape){.kiosk-v2 .kiosk-brandline{padding:5px 10px}.kiosk-brandline .kiosk-logo{width:30px}.kiosk-v2 .kiosk-welcome{gap:7px;padding:0}.kiosk-emblem{width:100px}.kiosk-v2 h1{font-size:36px}.kiosk-v2 .kiosk-description{font-size:15px}.kiosk-v2 .kiosk-start{min-height:54px;padding:10px 20px}.kiosk-v2 .kiosk-footer{padding:0}}
