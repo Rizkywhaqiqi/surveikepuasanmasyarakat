@@ -13,3 +13,5 @@
 @media(max-width:480px){.skm-admin.hist .hist-kpis{gap:10px}.skm-admin.hist .hist-panel,.skm-admin.hist .hist-kpi{padding:13px}.skm-admin.hist .hist-body{gap:15px}}
 
 .skm-admin.hist .hist-button.solid,.skm-admin.hist .hist-tabs a.active{background:#12665d;color:#fff}
+
+.skm-admin.hist .hist-kpi:nth-child(1){background:var(--coral)}.skm-admin.hist .hist-kpi:nth-child(2){background:var(--kpi-yellow)}

@@ -48,3 +48,6 @@ body:has(.skm-admin){background:#f0f7f5}
 .skm-admin .skm-sidebar nav a svg{flex-shrink:0}.skm-public-link{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px;border:2px solid #153d3b;background:#e6f4ef;border-radius:9px;font-weight:700;font-size:13px}
 .skm-admin .primary,.skm-admin .skm-action{background:#12665d;color:white}.skm-admin .skm-heading{min-width:0}
 @media(max-width:850px){.skm-admin .skm-sidebar{padding:12px}.skm-sidebar-head .skm-brand{border:0;margin:0;padding:0}.skm-menu-button{display:grid;place-items:center;width:44px;height:44px;flex-shrink:0;background:#e6f4ef;border:2px solid #153d3b;border-radius:8px}.skm-navigation{display:none}.skm-navigation.is-open{display:flex;padding-top:14px;margin-top:12px;border-top:1px solid #d5e4df}.skm-admin .skm-sidebar nav,.skm-admin .skm-nav-group{display:grid;gap:4px;margin:0 0 10px}.skm-admin .skm-nav-group>small{display:block;margin:8px}.skm-admin .skm-sidebar nav a{font-size:14px}.skm-admin .skm-logout{width:100%}}
+
+/* Coral and yellow KPI accents retained from approved design. */
+.skm-admin{--coral:#ff9c91;--kpi-yellow:#ffdf71}.skm-admin .skm-card:nth-child(4n+1){background:var(--coral)}.skm-admin .skm-card:nth-child(4n+2){background:var(--kpi-yellow)}
