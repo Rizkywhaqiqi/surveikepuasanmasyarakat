@@ -9,7 +9,7 @@ import {activeVersion,getQuestions,units as serviceUnits} from '@/lib/forms';
 import {HeartPulse,LayoutDashboard,Users,ChartColumn,Archive,MessageSquare,LogOut,ExternalLink,ClipboardCheck,ShieldCheck,Landmark} from 'lucide-react';
 import './dashboard.css';
 export const dynamic='force-dynamic';
-const aggregate=unstable_cache(async(sql:string,args:unknown[]=[])=>({rows:(await db().query(sql,args)).rows}),['skm-dashboard-aggregate-v3'],{revalidate:30,tags:['skm-aggregate']});
+const aggregate=unstable_cache(async(sql:string,args:unknown[]=[])=>({rows:(await db().query(sql,args)).rows}),['skm-dashboard-aggregate-v3'],{revalidate:60,tags:['skm-aggregate']});
 type Params=Record<string,string|string[]|undefined>;
 const formatter=new Intl.NumberFormat('id-ID');const fmt=(n:number)=>formatter.format(n);const months=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const score=(n:number|null,d=2)=>n===null?'—':n.toFixed(d).replace('.',',');

@@ -1,3 +1,3 @@
-import {activeVersion,getFormConfig,formToken} from '@/lib/forms';import Survey from './survey-client';
-export const dynamic='force-dynamic';export const preferredRegion='sin1';
-export default async function Page(){const version=await activeVersion();const [config,token]=await Promise.all([getFormConfig(version),formToken(version)]);return <Survey version={version} questions={config.questions} token={token} biodata={config.biodata}/>}
+import SurveyLoader from './survey-loader';
+export const dynamic='force-static';
+export default function Page(){return <SurveyLoader/>}

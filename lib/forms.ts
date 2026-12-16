@@ -7,7 +7,7 @@ export const units=['RANAP BEDAH ANAK','RANAP PENYAKIT DALAM','NIFAS','VK','RADI
 export const legacyEducation=['SD/MI','SMP/MTs/sederajat','SMA/SMK/sederajat','D1/D3','D4/S1','S2 atau lebih'];
 export const legacyJobs=['PNS','TNI/POLRI','Pegawai Swasta','Wirausaha/Swasta','Pelajar/Mahasiswa','Lainnya'];
 export const addresses=['Kepulauan Karimata','Pulau Maya','Seponti','Simpang Hilir','Sukadana','Teluk Batang','Luar Kota'];
-export async function activeVersion(){const r=await db().query('SELECT version FROM skm.activation WHERE effective_at<=now() ORDER BY effective_at DESC,id DESC LIMIT 1');return Number(r.rows[0]?.version??0)}
+export const activeVersion=unstable_cache(async()=>{const r=await db().query('SELECT version FROM skm.activation WHERE effective_at<=now() ORDER BY effective_at DESC,id DESC LIMIT 1');return Number(r.rows[0]?.version??0)},['skm-active-version-v1'],{revalidate:60,tags:['skm-active-version']});
 const publishedConfig=unstable_cache(async(version:number)=>{const r=await db().query('SELECT questions,biodata FROM skm.form_versions WHERE version=$1',[version]);if(!r.rows.length)throw Error('Versi tidak ditemukan');return {questions:questionsSchema.parse(r.rows[0].questions),biodata:r.rows[0].biodata===null?defaults:bioSchema.parse(r.rows[0].biodata)}},['skm-published-config-v2'],{revalidate:3600,tags:['skm-config']});
 export const getFormConfig=cache(async(version:number)=>version===0?{questions:legacy,biodata:defaults}:publishedConfig(version));
 export async function getQuestions(version:number){return (await getFormConfig(version)).questions}
