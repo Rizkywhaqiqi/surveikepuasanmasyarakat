@@ -7,7 +7,21 @@ function download(bytes:Uint8Array|string,type:string,name:string){return new Re
 export async function GET(req:Request){
  if(!await session())return new Response('Unauthorized',{status:401});
  const p=Object.fromEntries(new URL(req.url).searchParams);const format=p.format||'summary';if(!['summary','raw','pdf','full','xlsx'].includes(format))return new Response('Format tidak valid',{status:400});
- const c=await context(p);if(c.error)return new Response(c.error,{status:400});const m=await metrics(c);
+ const c=await context(p);if(c.error)return new Response(c.error,{status:400}); const questions=c.qs.filter(q=>q.type!=='text');
+ const rawHeader:Row=['ID responden','Tanggal','Unit','Usia','Jenis kelamin','Pendidikan','Pekerjaan',...questions.map((q,i)=>'Q'+(i+1)+' ['+q.code+']'),'Skor'];
+
+ const pageSize=500;
+ const part=p.part||'';
+ if(part==='records'||part==='feedback'){
+  if(!['raw','full','xlsx'].includes(format)||part==='feedback'&&format!=='xlsx')return new Response('Format tidak valid',{status:400});
+  const cursor=Number(p.offset||0);if(!Number.isSafeInteger(cursor)||cursor<0||cursor>10000000)return new Response('Offset tidak valid',{status:400});
+  const feedbackPart=part==='feedback';
+  const result=await c.query(feedbackPart?"SELECT id,to_char(day,'YYYY-MM-DD') AS date,unit,score,comment FROM scored WHERE nullif(btrim(comment),'') IS NOT NULL ORDER BY day DESC NULLS LAST,response_id DESC LIMIT $8 OFFSET $9":"SELECT id,to_char(day,'YYYY-MM-DD') AS date,unit,age,gender,education,occupation,answers,score FROM scored ORDER BY day NULLS LAST,response_id LIMIT $8 OFFSET $9",[pageSize,cursor]);
+  const rows=result.rows.map(r=>feedbackPart?[r.id,r.date,r.unit,r.score,r.comment]:format==='full'?{id:r.id,date:r.date,unit:r.unit,answers:Object.fromEntries(questions.map(q=>[q.code,r.answers?.[q.code]??null]))}:[r.id,r.date,r.unit,r.age,r.gender,c.labels('education',r.education),c.labels('occupation',r.occupation),...questions.map(q=>typeof r.answers?.[q.code]==='number'?r.answers[q.code]:null),r.score]);
+  return Response.json({rows,next:rows.length===pageSize?cursor+pageSize:null},{headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+ }
+
+ const m=await metrics(c);
  const period=c.start&&c.end?c.start+' s.d. '+new Date(Date.parse(c.end)-86400000).toISOString().slice(0,10):'Semua periode';
  const method=c.legacy?'Historis: bobot 0,111 per unsur x 25':'Deskriptif: bobot sama per kelompok, bukan IKM resmi';
  const category=c.legacy?quality(m.index):null;
@@ -15,19 +29,15 @@ export async function GET(req:Request){
  const elements:Row[]=[['Unsur','Rata-rata','Konversi','NRR','Kategori'],...m.elements.map(e=>[e.name,e.mean,e.converted,e.mean===null?null:e.mean*(c.legacy?0.111:1/m.elements.length),c.legacy?quality(e.converted).label:'Deskriptif'])];
  const base='laporan-skm-v'+c.version+'-'+(c.start??'semua-periode');
  if(format==='summary')return download('\uFEFF'+[...summary,[],...elements].map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv; charset=utf-8',base+'-ringkasan.csv');
- const questions=c.qs.filter(q=>q.type!=='text');
- const rawHeader:Row=['ID responden','Tanggal','Unit','Usia','Jenis kelamin','Pendidikan','Pekerjaan',...questions.map((q,i)=>'Q'+(i+1)+' ['+q.code+']'),'Skor'];
- const needRaw=['raw','full','xlsx'].includes(format);const records=needRaw?(await c.query("SELECT id,to_char(day,'YYYY-MM-DD') AS date,unit,age,gender,education,occupation,answers,score FROM scored ORDER BY day NULLS LAST,response_id")).rows:[];
- const raw:Row[]=records.map(r=>[r.id,r.date,r.unit,r.age,r.gender,c.labels('education',r.education),c.labels('occupation',r.occupation),...questions.map(q=>typeof r.answers?.[q.code]==='number'?r.answers[q.code]:null),r.score]);
- if(format==='raw')return download('\uFEFF'+[rawHeader,...raw].map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv; charset=utf-8',base+'-data.csv');
+ if(format==='raw')return Response.json({base,rawHeader},{headers:{'Cache-Control':'private, no-store'}});
  const demo=(await c.aggregate("SELECT v.kind,v.label,count(*)::int AS total FROM scored CROSS JOIN LATERAL (VALUES ('gender',gender),('education',education),('occupation',occupation),('address',address),('unit',unit),('age',CASE WHEN age IS NULL OR age<0 OR age>120 THEN 'Tidak valid / kosong' WHEN age<=20 THEN '<=20 tahun' WHEN age<=30 THEN '21-30 tahun' WHEN age<=40 THEN '31-40 tahun' WHEN age<=50 THEN '41-50 tahun' WHEN age<=60 THEN '51-60 tahun' ELSE '>60 tahun' END)) v(kind,label) GROUP BY 1,2 ORDER BY 1,3 DESC,2")).rows;
  const groups=[['gender','Jenis kelamin'],['age','Kelompok usia'],['education','Pendidikan'],['occupation','Pekerjaan'],['address','Domisili'],['unit','Unit pelayanan']];
  const demographics:Row[]=[['Kelompok','Kategori','Jumlah','Persentase (%)'],...groups.flatMap(([k,l])=>demo.filter(r=>r.kind===k).map(r=>[l,c.labels(k,String(r.label)),Number(r.total),m.total?Number(r.total)/m.total*100:0]))];
  const unitStats=(await c.aggregate("SELECT unit,e.key AS code,avg(CASE WHEN jsonb_typeof(e.value)='number' THEN (e.value #>> '{}')::numeric END)::float AS mean FROM scored CROSS JOIN LATERAL jsonb_each(answers) e WHERE score IS NOT NULL AND e.key=ANY($7::text[]) GROUP BY unit,e.key ORDER BY unit,e.key")).rows;
  const counts=(await c.aggregate("SELECT unit,count(*)::int AS total,count(*) FILTER(WHERE score IS NOT NULL)::int AS valid FROM scored GROUP BY unit ORDER BY unit")).rows;
  const units:Row[]=[['Unit','Responden','Jawaban lengkap','Indeks'],...counts.map(r=>{const map=new Map(unitStats.filter(x=>x.unit===r.unit).map(x=>[String(x.code),Number(x.mean)]));const groups=c.scoring.map(g=>g.codes.every(k=>map.has(k))?g.codes.reduce((s,k)=>s+(map.get(k)??0),0)/g.codes.length:null);const ix=groups.length&&groups.every(g=>g!==null)?groups.reduce<number>((s,g)=>s+(g??0),0)/groups.length*25*(c.legacy?groups.length*.111:1):null;return [r.unit,r.total,r.valid,ix]})];
- const feedback:Row[]=format==='xlsx'?(await c.query("SELECT id,to_char(day,'YYYY-MM-DD') AS date,unit,score,comment FROM scored WHERE nullif(btrim(comment),'') IS NOT NULL ORDER BY day DESC NULLS LAST,response_id DESC")).rows.map(r=>[r.id,r.date,r.unit,r.score,r.comment]):[];
+ const feedback:Row[]=[];
  const dictionary:Row[]=[['Kolom','Kode','Kelompok','Pertanyaan'],...questions.map((q,i)=>['Q'+(i+1),q.code,q.group,q.text])];
  const monthly=(await c.aggregate(monthlyTrendSql)).rows.map(r=>({label:String(r.label),total:Number(r.total)}));
- return Response.json({format,version:c.version,legacy:c.legacy,unit:c.unit,period,method,category,m,summary,elements,base,questions,rawHeader,records:format==='full'?records.map(r=>({id:r.id,date:r.date,unit:r.unit,answers:r.answers})):[],raw:format==='xlsx'?raw:[],demo:demo.map(r=>({kind:String(r.kind),label:c.labels(r.kind,String(r.label)),total:Number(r.total)})),groups,demographics,units,feedback,dictionary,monthly},{headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+ return Response.json({format,version:c.version,legacy:c.legacy,unit:c.unit,period,method,category,m,summary,elements,base,questions,rawHeader,records:[],raw:[],demo:demo.map(r=>({kind:String(r.kind),label:c.labels(r.kind,String(r.label)),total:Number(r.total)})),groups,demographics,units,feedback,dictionary,monthly},{headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 }
