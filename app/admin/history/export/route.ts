@@ -24,7 +24,10 @@ export async function GET(req:Request){
  const base='laporan-skm-v'+c.version+'-'+(c.start??'semua-periode');
  if(format==='raw')return Response.json({base,rawHeader},{headers:{'Cache-Control':'private, no-store'}});
  const m=await metrics(c);
- const period=c.start&&c.end?c.start+' s.d. '+new Date(Date.parse(c.end)-86400000).toISOString().slice(0,10):'Semua periode';
+ const monthNames=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+ const humanDate=(iso:string)=>{const [y,m,d]=iso.split('-').map(Number);return d+' '+monthNames[m-1]+' '+y};
+ const endInclusive=c.end?new Date(Date.parse(c.end)-86400000).toISOString().slice(0,10):null;
+ const period=c.period==='s1'?'Semester I Tahun '+c.year:c.period==='s2'?'Semester II Tahun '+c.year:/^q[1-4]$/.test(c.period)?'Triwulan '+['I','II','III','IV'][Number(c.period[1])-1]+' Tahun '+c.year:c.period==='month'?'Bulan '+monthNames[c.month-1]+' Tahun '+c.year:c.period==='year'?'Tahun '+c.year:c.period==='custom'&&c.start&&endInclusive?'Periode '+humanDate(c.start)+' sampai '+humanDate(endInclusive):'Seluruh Periode';
  const method=c.legacy?'Historis: bobot 0,111 per unsur x 25':'Deskriptif: bobot sama per kelompok, bukan IKM resmi';
  const category=c.legacy?quality(m.index):null;
  const summary:Row[]=[['Versi','SKM v.'+c.version],['Periode',period],['Unit',c.unit||'Semua layanan'],['Responden',m.total],['Jawaban lengkap',m.valid],['Indeks',m.index],['Mutu',category?.grade??'Deskriptif'],['Kinerja',category?.label??'Belum ditetapkan'],['Rata-rata unsur',m.avg],['Kritik dan saran',m.comments],['Metode',method]];
