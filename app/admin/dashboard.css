@@ -51,3 +51,18 @@ body:has(.skm-admin){background:#f0f7f5}
 
 /* Coral and yellow KPI accents retained from approved design. */
 .skm-admin{--coral:#ff9c91;--kpi-yellow:#ffdf71}.skm-admin .skm-card:nth-child(4n+1){background:var(--coral)}.skm-admin .skm-card:nth-child(4n+2){background:var(--kpi-yellow)}
+
+/* Summary charts: native HTML, no chart bundle or background requests. */
+.skm-pdf-link {align-self:center; white-space:nowrap}
+.skm-month-chart {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(55px,1fr);gap:8px;overflow-x:auto;list-style:none;padding:0 0 8px;margin:16px 0 0}
+.skm-month-chart li {display:grid;grid-template-rows:auto 94px auto;gap:5px;text-align:center;min-width:0;font-size:.75rem;font-variant-numeric:tabular-nums}
+.skm-month-track {display:flex;align-items:end;justify-content:center;border-bottom:1px solid #b9ccc2;background:#f4f8f6;border-radius:5px 5px 0 0}
+.skm-month-track i {display:block;width:58%;background:#176b46;border-radius:4px 4px 0 0}
+.skm-unit-stack {display:flex;height:22px;border-radius:6px;overflow:hidden;margin:16px 0;background:#eef4f0}
+.skm-unit-stack span {flex-shrink:0}
+.skm-unit-legend {display:grid;gap:8px;padding:0;list-style:none;margin:0}
+.skm-unit-legend li {display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;align-items:baseline;font-size:.8rem;overflow-wrap:anywhere}
+.skm-chart-swatch {width:10px;height:10px;border-radius:2px}
+.skm-unit-legend strong {font-variant-numeric:tabular-nums;white-space:nowrap}
+.skm-report-actions {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+@media(max-width:700px){.skm-report-actions {justify-content:flex-start}}

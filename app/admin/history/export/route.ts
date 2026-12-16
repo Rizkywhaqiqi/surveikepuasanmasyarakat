@@ -1,5 +1,6 @@
 import {session} from '@/lib/auth';
-import {context,metrics,quality,dec,fmt} from '@/lib/history';
+import {context,metrics,quality,dec,fmt,monthlyTrendSql} from '@/lib/history';
+import {monthlySeries,monthLabel,unitSeries,shareLabel,trendNote,unitNote,trendColor} from '@/lib/report-charts';
 import {logoPng} from '@/lib/logo';
 export const dynamic='force-dynamic';export const runtime='nodejs';export const maxDuration=60;
 type Cell=string|number|null;type Row=Cell[];
@@ -34,6 +35,8 @@ export async function GET(req:Request){
  if(format==='xlsx'){const {default:ExcelJS}=await import('exceljs');const book=new ExcelJS.Workbook();book.creator='RSUD Sultan Muhammad Jamaludin I';function sheet(name:string,rows:Row[]){const s=book.addWorksheet(name,{views:[{state:'frozen',ySplit:1}]});s.addRows(rows);s.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};s.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF176B46'}};s.columns.forEach((col,i)=>{col.width=i===0?32:22});s.eachRow((r,i)=>{r.eachCell(cell=>{cell.alignment={vertical:'top',wrapText:true};if(typeof cell.value==='number')cell.numFmt=Number.isInteger(cell.value)?'0':'0.00';if(i>1&&i%2===0)cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF0F5F1'}}})});return s}
  sheet('Ringkasan',[['Indikator','Nilai'],...summary]);sheet('Analisis unsur',elements);sheet('Demografi',demographics);sheet('Unit pelayanan',units);sheet('Data mentah',[rawHeader,...raw]);const fb=sheet('Kritik dan saran',[['ID','Tanggal','Unit','Skor','Masukan'],...feedback]);fb.getColumn(5).width=85;const dict=sheet('Kamus pertanyaan',dictionary);dict.getColumn(4).width=90;
  return download(new Uint8Array(await book.xlsx.writeBuffer()),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',base+'.xlsx')}
+ const monthly=monthlySeries((await c.aggregate(monthlyTrendSql)).rows.map(r=>({label:String(r.label),total:Number(r.total)})));
+ const mix=unitSeries(demo.filter(r=>r.kind==='unit').map(r=>({label:String(r.label),total:Number(r.total)})));
  const {PDFDocument,StandardFonts,rgb}=await import('pdf-lib');const pdf=await PDFDocument.create();pdf.setTitle('Laporan Indeks Kepuasan Masyarakat');const font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);const green=rgb(.09,.36,.24),ink=rgb(.12,.18,.15),muted=rgb(.35,.42,.38),line=rgb(.88,.92,.89);let page=pdf.addPage([595.28,841.89]),y=0;
  const text=(v:unknown,x:number,at:number,size=10,b=false,color=ink)=>page.drawText(clean(v),{x,y:at,size,font:b?bold:font,color});
  const rule=(at:number)=>page.drawLine({start:{x:36,y:at},end:{x:page.getWidth()-36,y:at},thickness:.6,color:line});
@@ -47,6 +50,42 @@ export async function GET(req:Request){
  function table(rows:Row[],widths:number[],size=9){const width=widths.reduce((a,b)=>a+b,0);const render=(r:Row,head=false)=>{const lines=r.map((v,i)=>wrap(typeof v==='number'?(Number.isInteger(v)?fmt(v):dec(v)):v,widths[i]-12,size,head));const h=Math.max(22,...lines.map(l=>l.length*(size+3)+10));if(!head&&y-h<48){next(page.getWidth()>page.getHeight());render(rows[0],true)}if(head)page.drawRectangle({x:36,y:y-h,width,height:h,color:green});let x=36;lines.forEach((ls,i)=>{ls.forEach((l,j)=>text(l,x+6,y-size-5-j*(size+3),size,head,head?rgb(1,1,1):ink));x+=widths[i]});y-=h;rule(y)};ensure(50);rows.forEach((r,i)=>render(r,i===0));y-=12}
  header();text('LAPORAN INDEKS KEPUASAN MASYARAKAT',36,y,16,true,green);y-=24;paragraph('SKM v.'+c.version+' | '+period+' | '+(c.unit||'Semua unit pelayanan'));ensure(100);page.drawRectangle({x:36,y:y-90,width:523,height:90,color:green});text(c.legacy?'NILAI IKM HISTORIS':'INDEKS DESKRIPTIF',50,y-20,10,true,rgb(1,1,1));text(number(m.index),50,y-55,30,true,rgb(1,1,1));text(category?('Mutu '+category.grade+' | '+category.label):'Metode resmi belum ditetapkan',250,y-48,12,true,rgb(1,1,1));y-=106;
  table([['Indikator','Nilai'],['Total responden',m.total],['Jawaban lengkap',m.valid],['Rata-rata unsur',m.avg],['Kritik dan saran',m.comments]],[300,223]);paragraph(method);
+ // Vector charts stay sharp when printed; existing detail tables are retained.
+ next();section('Grafik survei');paragraph('SKM v.'+c.version+' | '+period+' | '+(c.unit||'Semua unit pelayanan'));
+ const chartColor=(hex:string)=>rgb(Number.parseInt(hex.slice(1,3),16)/255,Number.parseInt(hex.slice(3,5),16)/255,Number.parseInt(hex.slice(5,7),16)/255);
+ section('Tren responden bulanan');paragraph(trendNote,9);
+ if(!monthly.length)paragraph('Belum ada data pada filter ini.');
+ else {
+  ensure(132);
+  const area=page.getWidth()-72,step=area/Math.max(4,monthly.length),max=Math.max(...monthly.map(r=>r.total));
+  const floor=y-96;
+  rule(floor);
+  monthly.forEach((r,i)=>{
+   const center=36+step*(i+.5),width=Math.min(52,step*.58),height=74*r.total/max;
+   page.drawRectangle({x:center-width/2,y:floor,width,height,color:chartColor(trendColor)});
+   const count=fmt(r.total),label=monthLabel(r.label);
+   text(count,center-bold.widthOfTextAtSize(count,8)/2,floor+height+5,8,true);
+   text(label,center-font.widthOfTextAtSize(label,8)/2,floor-13,8,false,muted);
+  });
+  y=floor-27;
+ }
+ section('Distribusi unit pelayanan');paragraph(unitNote,9);
+ if(!mix.length)paragraph('Belum ada data pada filter ini.');
+ else {
+  ensure(38);
+  let x=36;const area=page.getWidth()-72;
+  mix.forEach(r=>{const width=area*r.share;page.drawRectangle({x,y:y-14,width,height:14,color:chartColor(r.color)});x+=width});
+  y-=31;
+  for(const r of mix){
+   const lines=wrap(r.label,350,9),height=lines.length*13+7;
+   ensure(height);
+   page.drawRectangle({x:36,y:y-1,width:8,height:8,color:chartColor(r.color)});
+   lines.forEach((l,i)=>text(l,51,y-i*13,9));
+   const value=fmt(r.total)+' | '+shareLabel(r.share);
+   text(value,page.getWidth()-36-bold.widthOfTextAtSize(value,9),y,9,true);
+   y-=height;
+  }
+ }
  section('Analisis unsur pelayanan');table(elements,[229,70,72,70,82],8);const low=m.elements.filter(e=>e.mean!==null).sort((a,b)=>(a.mean??0)-(b.mean??0))[0];if(low)paragraph('Prioritas evaluasi: '+low.name+' (rata-rata '+dec(low.mean)+').');
  for(const [k,l] of groups){section(l);table([['Kategori','Jumlah','Persentase (%)'],...demo.filter(r=>r.kind===k).map(r=>[c.labels(k,String(r.label)),Number(r.total),m.total?Number(r.total)/m.total*100:0])],[303,100,120])}
  section('Rekap unit pelayanan');table(units,[235,95,105,88],8);paragraph('Masukan tertulis: '+fmt(m.comments)+'. Isi komentar tersedia pada export Excel internal; tidak disertakan pada PDF untuk menjaga kerahasiaan.');

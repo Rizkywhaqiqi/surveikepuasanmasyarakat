@@ -3,7 +3,7 @@ import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {Archive,LayoutDashboard,ClipboardList,ChartColumn,Users,MessageSquare,LogOut,ArrowDownToLine,CalendarDays,Star,SlidersHorizontal,ChevronLeft,ChevronRight,ArrowUpDown,ShieldCheck,Menu} from 'lucide-react';
 import {session} from '@/lib/auth';
-import {context,metrics,fmt,dec,quality,tabs,periods,searchWhere,feedbackWhere,type Params,type Context} from '@/lib/history';
+import {context,metrics,fmt,dec,quality,tabs,periods,monthlyTrendSql,searchWhere,feedbackWhere,type Params,type Context} from '@/lib/history';
 import '../dashboard.css';import './history.css';
 export const dynamic='force-dynamic';export const preferredRegion='sin1';
 function Quality({value}:{value:number|null}){const q=quality(value);return <span className={'hist-quality '+q.tone}>{q.grade==='—'?q.label:q.grade+' · '+q.label}</span>}
@@ -17,7 +17,7 @@ export default async function Page({searchParams}:{searchParams:Promise<Params>}
  if(c.tab==='overview'&&c.start&&c.end&&!c.error){const d=new Date(c.start+'T00:00:00Z');const end=new Date(c.end+'T00:00:00Z');const before=new Date(d);if(c.period==='year')before.setUTCFullYear(before.getUTCFullYear()-1);else if(c.period==='month')before.setUTCMonth(before.getUTCMonth()-1);else if(c.period.startsWith('q'))before.setUTCMonth(before.getUTCMonth()-3);else if(c.period.startsWith('s'))before.setUTCMonth(before.getUTCMonth()-6);else before.setTime(d.getTime()-(end.getTime()-d.getTime()));previousPromise=metrics(c,[before.toISOString().slice(0,10),c.start]);}
  const delta=(current:number|null,prev:number|null|undefined)=>current===null||prev===null||prev===undefined?'':(current-prev>=0?'+':'')+dec(current-prev)+' vs periode sebelumnya';
 
- const trendPromise=c.tab==='overview'?c.aggregate("SELECT to_char(date_trunc('month',day),'YYYY-MM') AS label,count(*)::int AS total FROM scored WHERE day IS NOT NULL GROUP BY 1 ORDER BY 1 DESC LIMIT 12"):null;
+ const trendPromise=c.tab==='overview'?c.aggregate(monthlyTrendSql):null;
  const demographicsPromise=c.tab==='demography'?c.aggregate("SELECT v.kind,v.label,count(*)::int AS total FROM scored CROSS JOIN LATERAL (VALUES ('gender',gender),('education',education),('occupation',occupation),('address',address),('unit',unit),('age',CASE WHEN age IS NULL OR age<0 OR age>120 THEN 'Tidak valid / kosong' WHEN age<=20 THEN '≤20 tahun' WHEN age<=30 THEN '21–30 tahun' WHEN age<=40 THEN '31–40 tahun' WHEN age<=50 THEN '41–50 tahun' WHEN age<=60 THEN '51–60 tahun' ELSE '>60 tahun' END)) v(kind,label) GROUP BY 1,2 ORDER BY 1,3 DESC,2"):null;
  const list=c.tab==='respondents'||c.tab==='feedback';const where=c.tab==='feedback'?feedbackWhere:searchWhere;
  const count=list?Number((await c.query('SELECT count(*)::int AS total FROM scored WHERE '+where,[c.search])).rows[0].total):0;

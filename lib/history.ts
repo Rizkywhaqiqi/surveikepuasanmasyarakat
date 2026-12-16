@@ -59,5 +59,6 @@ export async function metrics(c:Context,range?:[string,string]):Promise<HistoryM
  const index=avg===null?null:avg*25*(c.legacy?elements.length*0.111:1);
  return {total:Number(s.total),valid:Number(s.valid),comments:Number(s.comments),elements,avg,index};
 }
+export const monthlyTrendSql = "SELECT to_char(date_trunc('month',day),'YYYY-MM') AS label,count(*)::int AS total FROM scored WHERE day IS NOT NULL GROUP BY 1 ORDER BY 1 DESC LIMIT 12";
 export const searchWhere="($8::text='' OR strpos(lower(concat_ws(' ',id,unit,education,occupation,gender,age::text,day::text)),lower($8))>0)";
 export const feedbackWhere="nullif(btrim(comment),'') IS NOT NULL AND ($8::text='' OR strpos(lower(concat_ws(' ',unit,comment,day::text)),lower($8))>0)";
