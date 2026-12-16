@@ -1,0 +1,5 @@
+# Backup SQL operasional SKM
+Menu Admin > Backup Database exports data-only SQL for seven allowlisted tables. Admin accounts/password hashes, roles, DDL, extensions and secrets are excluded. This is not a full pg_dump.
+Download requires authenticated admin session and same-origin POST. Data pages use keyset pagination (200 rows) and pre/post count + fingerprint checks. Checks detect ordinary concurrent writes but are not a transactional snapshot guarantee. Download on low-activity periods; retry if data changes.
+SQL is confidential plaintext. Store on hospital-controlled encrypted media; never commit or send by public link. Keep independent encrypted backups and retain schema migrations plus administrator recovery process separately.
+Restore only into an empty isolated database with matching schema. Run psql -v ON_ERROR_STOP=1 -f backup.sql; check counts, orphan responses, activation and identity sequences. Do not execute against populated production. No automatic destructive restore endpoint is provided.
