@@ -13,6 +13,13 @@ export async function generate(data:Payload){const {format,version,legacy,unit,p
 const c={version,legacy,unit,labels:(_kind:string,value:string)=>value};
  if(format==='xlsx'){const {default:ExcelJS}=await import('exceljs');const book=new ExcelJS.Workbook();book.creator='RSUD Sultan Muhammad Jamaludin I';function sheet(name:string,rows:Row[]){const s=book.addWorksheet(name,{views:[{state:'frozen',ySplit:1}]});s.addRows(rows);s.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};s.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF176B46'}};s.columns.forEach((col,i)=>{col.width=i===0?32:22});s.eachRow((r,i)=>{r.eachCell(cell=>{cell.alignment={vertical:'top',wrapText:true};if(typeof cell.value==='number')cell.numFmt=Number.isInteger(cell.value)?'0':'0.00';if(i>1&&i%2===0)cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF0F5F1'}}})});return s}
  sheet('Ringkasan',[['Indikator','Nilai'],...summary]);sheet('Analisis unsur',elements);sheet('Demografi',demographics);sheet('Unit pelayanan',units);sheet('Data mentah',[rawHeader,...raw]);const fb=sheet('Kritik dan saran',[['ID','Tanggal','Unit','Skor','Masukan'],...feedback]);fb.getColumn(5).width=85;const dict=sheet('Kamus pertanyaan',dictionary);dict.getColumn(4).width=90;
+ const chartSheet=book.addWorksheet('Grafik biodata');chartSheet.columns=Array.from({length:12},()=>({width:12}));let chartRow=0;
+ for(const [key,label] of groups){const rows=demo.filter(r=>r.kind===key);if(!rows.length)continue;
+  const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=100+rows.length*42;const ctx=canvas.getContext('2d');if(!ctx)continue;
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#153D3B';ctx.font='bold 24px sans-serif';ctx.fillText(label,24,37);ctx.font='16px sans-serif';
+  rows.forEach((r,i)=>{const y=75+i*42,p=m.total?Math.min(1,r.total/m.total):0;ctx.fillStyle='#153D3B';ctx.fillText(r.label,24,y,300);ctx.fillStyle='#E6F4EF';ctx.fillRect(340,y-16,450,20);ctx.fillStyle='#12665D';ctx.fillRect(340,y-16,450*p,20);ctx.fillStyle='#153D3B';ctx.fillText(fmt(r.total)+' | '+shareLabel(p),810,y,165)});
+  const image=book.addImage({base64:canvas.toDataURL('image/png'),extension:'png'});chartSheet.addImage(image,{tl:{col:0,row:chartRow},ext:{width:850,height:canvas.height*.85}});chartRow+=Math.ceil(canvas.height*.85/20)+2;
+ }
  return download(new Uint8Array(await book.xlsx.writeBuffer()),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',base+'.xlsx')}
  const monthly=monthlySeries(data.monthly);
  const mix=unitSeries(demo.filter(r=>r.kind==='unit').map(r=>({label:String(r.label),total:Number(r.total)})));
@@ -64,6 +71,28 @@ const c={version,legacy,unit,labels:(_kind:string,value:string)=>value};
    text(value,page.getWidth()-36-bold.widthOfTextAtSize(value,9),y,9,true);
    y-=height;
   }
+ }
+ next();section('Profil responden');paragraph('Distribusi biodata berdasarkan versi, periode dan unit pelayanan terpilih. Persentase dihitung terhadap seluruh responden. Pada pilihan ganda, jumlah persentase dapat melebihi 100%.',9);
+ for(const [key,label] of groups){
+  if(key==='unit')continue;
+  const rows=demo.filter(r=>r.kind===key);
+  if(key==='age'){const order=['<=20 tahun','21-30 tahun','31-40 tahun','41-50 tahun','51-60 tahun','>60 tahun','Tidak valid / kosong'];rows.sort((a,b)=>order.indexOf(a.label)-order.indexOf(b.label))}
+  else rows.sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label,'id'));
+  ensure(90);section(label);
+  if(!rows.length){paragraph('Belum ada data pada filter ini.',9);continue}
+  const barWidth=page.getWidth()-72-205-105;
+  for(const r of rows){
+   const lines=wrap(r.label,193,9),height=Math.max(25,lines.length*12+10);
+   ensure(height+5);
+   const proportion=m.total?Math.min(1,r.total/m.total):0;
+   lines.forEach((l,i)=>text(l,36,y-i*12,9));
+   page.drawRectangle({x:241,y:y-4,width:barWidth,height:9,color:line});
+   if(proportion>0)page.drawRectangle({x:241,y:y-4,width:barWidth*proportion,height:9,color:chartColor('#12665D')});
+   const value=fmt(r.total)+' | '+shareLabel(proportion);
+   text(value,page.getWidth()-36-bold.widthOfTextAtSize(value,9),y,9,true);
+   y-=height;
+  }
+  y-=8;
  }
  section('Analisis unsur pelayanan');table(elements,[229,70,72,70,82],8);const low=m.elements.filter(e=>e.mean!==null).sort((a,b)=>(a.mean??0)-(b.mean??0))[0];if(low)paragraph('Prioritas evaluasi: '+low.name+' (rata-rata '+dec(low.mean)+').');
  for(const [k,l] of groups){section(l);table([['Kategori','Jumlah','Persentase (%)'],...demo.filter(r=>r.kind===k).map(r=>[c.labels(k,String(r.label)),Number(r.total),m.total?Number(r.total)/m.total*100:0])],[303,100,120])}
