@@ -34,6 +34,16 @@ export async function GET(req:Request){
 
  const demo=(await c.aggregate("SELECT v.kind,v.label,count(*)::int AS total FROM scored CROSS JOIN LATERAL (VALUES ('gender',gender),('education',education),('occupation',occupation),('address',address),('unit',unit),('age',CASE WHEN age IS NULL OR age<0 OR age>120 THEN 'Tidak valid / kosong' WHEN age<=20 THEN '<=20 tahun' WHEN age<=30 THEN '21-30 tahun' WHEN age<=40 THEN '31-40 tahun' WHEN age<=50 THEN '41-50 tahun' WHEN age<=60 THEN '51-60 tahun' ELSE '>60 tahun' END)) v(kind,label) GROUP BY 1,2 ORDER BY 1,3 DESC,2")).rows;
  const groups=[['gender','Jenis kelamin'],['age','Kelompok usia'],['education','Pendidikan'],['occupation','Pekerjaan'],['address','Domisili'],['unit','Unit pelayanan']];
+ const extra=c.legacy?[]:c.bio.filter(f=>f.visible&&['select','radio','multiselect'].includes(f.type)&&!['unit','age','gender','address','education','occupation','name','email','phone','service_date','nik','no_rm','medical_record_number'].includes(f.key));
+ // Aggregate configured choices only. No free text or identifying values enter charts.
+ if(extra.length){
+  const fields=extra.map(f=>({key:f.key,options:f.options.map(o=>o.value)}));
+  const result=await c.query("SELECT f.key AS kind,coalesce(o.value,'Tidak diisi') AS label,count(*)::int AS total FROM scored CROSS JOIN LATERAL jsonb_to_recordset($8::jsonb) AS f(key text,options jsonb) LEFT JOIN LATERAL (SELECT DISTINCT v.value FROM jsonb_array_elements_text(CASE jsonb_typeof(profile->f.key) WHEN 'array' THEN profile->f.key WHEN 'string' THEN jsonb_build_array(profile->f.key) ELSE '[]'::jsonb END) v(value) WHERE f.options ? v.value) o ON true GROUP BY 1,2 ORDER BY 1,3 DESC,2",[JSON.stringify(fields)]);
+  demo.push(...result.rows);
+  groups.push(...extra.map(f=>[f.key,f.label+(f.type==='multiselect'?' (pilihan ganda)':'')]));
+ }
+ if(!c.legacy){for(const key of ['gender','address']){if(!c.bio.some(f=>f.key===key&&f.visible)){const i=groups.findIndex(g=>g[0]===key);if(i>=0)groups.splice(i,1)}}}
+
  const demographics:Row[]=[['Kelompok','Kategori','Jumlah','Persentase (%)'],...groups.flatMap(([k,l])=>demo.filter(r=>r.kind===k).map(r=>[l,c.labels(k,String(r.label)),Number(r.total),m.total?Number(r.total)/m.total*100:0]))];
  const unitStats=(await c.aggregate("SELECT unit,e.key AS code,avg(CASE WHEN jsonb_typeof(e.value)='number' THEN (e.value #>> '{}')::numeric END)::float AS mean FROM scored CROSS JOIN LATERAL jsonb_each(answers) e WHERE score IS NOT NULL AND e.key=ANY($7::text[]) GROUP BY unit,e.key ORDER BY unit,e.key")).rows;
  const counts=(await c.aggregate("SELECT unit,count(*)::int AS total,count(*) FILTER(WHERE score IS NOT NULL)::int AS valid FROM scored GROUP BY unit ORDER BY unit")).rows;
