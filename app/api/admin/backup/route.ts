@@ -1,11 +1,11 @@
-import {session,sameOrigin} from '@/lib/auth';
+import {adminSession,sameOrigin} from '@/lib/auth';
 import {db} from '@/lib/db';
 import {backupTables,backupPageSize,backupManifestSql} from '@/lib/backup';
 export const dynamic='force-dynamic';export const runtime='nodejs';
 const headers={'Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff'};
 const fail=(status:number,error:string)=>Response.json({error},{status,headers});
 export async function POST(req:Request){
- if(!await session())return fail(401,'Sesi berakhir. Masuk kembali.');
+ if(!await adminSession())return fail(403,'Akses khusus administrator.');
  if(!sameOrigin(req))return fail(403,'Permintaan tidak diizinkan.');
  try{
   const length=Number(req.headers.get('content-length')||0);if(length>4096)return fail(413,'Permintaan terlalu besar.');

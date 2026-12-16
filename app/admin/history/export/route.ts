@@ -1,11 +1,11 @@
-import {session} from '@/lib/auth';
+import {identity} from '@/lib/auth';
 import {context,metrics,quality,dec,fmt,monthlyTrendSql} from '@/lib/history';
 export const dynamic='force-dynamic';export const runtime='nodejs';export const maxDuration=60;
 type Cell=string|number|null;type Row=Cell[];
 const cell=(x:unknown)=>{let s=String(x??'');if(/^[\s]*[=+@-]/.test(s)||/^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
 function download(bytes:Uint8Array|string,type:string,name:string){return new Response(typeof bytes==='string'?bytes:new Uint8Array(bytes).buffer,{headers:{'Content-Type':type,'Content-Disposition':'attachment; filename="'+name+'"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})}
 export async function GET(req:Request){
- if(!await session())return new Response('Unauthorized',{status:401});
+ const account=await identity();if(!account)return new Response('Unauthorized',{status:401});
  const p=Object.fromEntries(new URL(req.url).searchParams);const format=p.format||'summary';if(!['summary','raw','pdf','full','xlsx'].includes(format))return new Response('Format tidak valid',{status:400});
  const c=await context(p);if(c.error)return new Response(c.error,{status:400}); const questions=c.qs.filter(q=>q.type!=='text');
  const rawHeader:Row=['ID responden','Tanggal','Unit','Usia','Jenis kelamin','Pendidikan','Pekerjaan',...questions.map((q,i)=>'Q'+(i+1)+' ['+q.code+']'),'Skor'];
@@ -47,6 +47,7 @@ export async function GET(req:Request){
  }
  if(!c.legacy){for(const key of ['gender','address']){if(!c.bio.some(f=>f.key===key&&f.visible)){const i=groups.findIndex(g=>g[0]===key);if(i>=0)groups.splice(i,1)}}}
 
+ if(account.role==='viewer'){const i=groups.findIndex(g=>g[0]==='address');if(i>=0)groups.splice(i,1);for(let j=demo.length-1;j>=0;j--)if(demo[j].kind==='address')demo.splice(j,1);}
  const demographics:Row[]=[['Kelompok','Kategori','Jumlah','Persentase (%)'],...groups.flatMap(([k,l])=>demo.filter(r=>r.kind===k).map(r=>[l,c.labels(k,String(r.label)),Number(r.total),m.total?Number(r.total)/m.total*100:0]))];
  const unitStats=(await c.aggregate("SELECT unit,e.key AS code,avg(CASE WHEN jsonb_typeof(e.value)='number' THEN (e.value #>> '{}')::numeric END)::float AS mean FROM scored CROSS JOIN LATERAL jsonb_each(answers) e WHERE score IS NOT NULL AND e.key=ANY($7::text[]) GROUP BY unit,e.key ORDER BY unit,e.key")).rows;
  const counts=(await c.aggregate("SELECT unit,count(*)::int AS total,count(*) FILTER(WHERE score IS NOT NULL)::int AS valid FROM scored GROUP BY unit ORDER BY unit")).rows;
