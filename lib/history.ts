@@ -19,7 +19,7 @@ const getUnits=unstable_cache(async(version:number)=>{const r=version===0?await 
 export async function context(p:Params){
  const get=(k:string)=>typeof p[k]==='string'?p[k] as string:'';
  const versions=await getVersions();
- const version=versions.includes(Number(get('version')))?Number(get('version')):0;
+ const version=get('version')!==''&&versions.includes(Number(get('version')))?Number(get('version')):0;
  const legacy=version===0;const [config,unitOptions]=await Promise.all([getFormConfig(version),getUnits(version)]);const qs=config.questions;const bio=legacy?[]:config.biodata;
  const scoring=legacy?names.map((group,i)=>({group,codes:[String(i+1)]})):Array.from(new Set(qs.filter(q=>q.type==='rating4'&&!integrity.includes(q.group)).map(q=>q.group))).map(group=>({group,codes:qs.filter(q=>q.type==='rating4'&&q.group===group).map(q=>q.code)}));
  const keys=scoring.flatMap(g=>g.codes);const commentKeys=legacy?[]:qs.filter(q=>q.type==='text').map(q=>q.code);
@@ -42,7 +42,7 @@ export async function context(p:Params){
  const aggregate=async(sql:string,range?:[string,string])=>cachedAggregate(cte+' '+sql,range?[...range,...args.slice(2)]:args);
  const labels=(kind:string,value:string)=>bio.find(f=>f.key===kind)?.options.find(o=>o.value===value)?.label??value;
  const units=Array.from(new Set([...unitOptions,...(bio.find(f=>f.key==='unit')?.options.map(o=>o.value)??[])]));
- const params=new URLSearchParams();for(const k of ['version','unit','period','year','month','start','end','tab','q','sort','dir','page']){const v=get(k);if(v)params.set(k,v)}params.set('version',String(version));params.set('tab',tab);params.set('period',period);params.set('year',String(year));params.set('month',String(month));
+ const params=new URLSearchParams();for(const k of ['version','unit','period','year','month','start','end','tab','q','sort','dir','page','compare']){const v=get(k);if(v)params.set(k,v)}params.set('version',String(version));params.set('tab',tab);params.set('period',period);params.set('year',String(year));params.set('month',String(month));
  const href=(changes:Record<string,string>)=>{const next=new URLSearchParams(params);for(const [k,v] of Object.entries(changes)){if(v)next.set(k,v);else next.delete(k)}return '/admin/history?'+next.toString()};
  const sortMap:Record<string,string>={date:'day',unit:'unit',age:'age',education:'education',occupation:'occupation',score:'score',id:'response_id'};
  const sort=Object.hasOwn(sortMap,get('sort'))?get('sort'):'date',dir=get('dir')==='asc'?'asc':'desc';
