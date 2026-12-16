@@ -21,15 +21,17 @@ export async function GET(req:Request){
   return Response.json({rows,next:rows.length===pageSize?cursor+pageSize:null},{headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
  }
 
+ const base='laporan-skm-v'+c.version+'-'+(c.start??'semua-periode');
+ if(format==='raw')return Response.json({base,rawHeader},{headers:{'Cache-Control':'private, no-store'}});
  const m=await metrics(c);
  const period=c.start&&c.end?c.start+' s.d. '+new Date(Date.parse(c.end)-86400000).toISOString().slice(0,10):'Semua periode';
  const method=c.legacy?'Historis: bobot 0,111 per unsur x 25':'Deskriptif: bobot sama per kelompok, bukan IKM resmi';
  const category=c.legacy?quality(m.index):null;
  const summary:Row[]=[['Versi','SKM v.'+c.version],['Periode',period],['Unit',c.unit||'Semua layanan'],['Responden',m.total],['Jawaban lengkap',m.valid],['Indeks',m.index],['Mutu',category?.grade??'Deskriptif'],['Kinerja',category?.label??'Belum ditetapkan'],['Rata-rata unsur',m.avg],['Kritik dan saran',m.comments],['Metode',method]];
  const elements:Row[]=[['Unsur','Rata-rata','Konversi','NRR','Kategori'],...m.elements.map(e=>[e.name,e.mean,e.converted,e.mean===null?null:e.mean*(c.legacy?0.111:1/m.elements.length),c.legacy?quality(e.converted).label:'Deskriptif'])];
- const base='laporan-skm-v'+c.version+'-'+(c.start??'semua-periode');
+
  if(format==='summary')return download('\uFEFF'+[...summary,[],...elements].map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv; charset=utf-8',base+'-ringkasan.csv');
- if(format==='raw')return Response.json({base,rawHeader},{headers:{'Cache-Control':'private, no-store'}});
+
  const demo=(await c.aggregate("SELECT v.kind,v.label,count(*)::int AS total FROM scored CROSS JOIN LATERAL (VALUES ('gender',gender),('education',education),('occupation',occupation),('address',address),('unit',unit),('age',CASE WHEN age IS NULL OR age<0 OR age>120 THEN 'Tidak valid / kosong' WHEN age<=20 THEN '<=20 tahun' WHEN age<=30 THEN '21-30 tahun' WHEN age<=40 THEN '31-40 tahun' WHEN age<=50 THEN '41-50 tahun' WHEN age<=60 THEN '51-60 tahun' ELSE '>60 tahun' END)) v(kind,label) GROUP BY 1,2 ORDER BY 1,3 DESC,2")).rows;
  const groups=[['gender','Jenis kelamin'],['age','Kelompok usia'],['education','Pendidikan'],['occupation','Pekerjaan'],['address','Domisili'],['unit','Unit pelayanan']];
  const demographics:Row[]=[['Kelompok','Kategori','Jumlah','Persentase (%)'],...groups.flatMap(([k,l])=>demo.filter(r=>r.kind===k).map(r=>[l,c.labels(k,String(r.label)),Number(r.total),m.total?Number(r.total)/m.total*100:0]))];
