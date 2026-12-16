@@ -22,3 +22,18 @@ body:not(:has(.skm-admin)) .focus-mode,body:not(:has(.skm-admin)) .survey-wrap:f
 
 /* Unified public navigation. */
 body:not(:has(.skm-admin)) .primary{background:#12665d;color:#fff}body:not(:has(.skm-admin)) .site-header nav a{padding:10px 12px;border-radius:8px}body:not(:has(.skm-admin)) .site-header nav a[aria-current=page]{background:#12665d;color:#fff}@media(max-width:650px){.site-header{flex-wrap:wrap}.site-header nav{width:100%;justify-content:flex-start}.site-header nav a{min-height:44px;display:flex;align-items:center}}
+
+/* Dedicated public kiosk: no site chrome, no additional runtime dependencies. */
+.kiosk-home{min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:1fr auto;justify-items:center;align-items:center;background:#f0f7f5;padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));color:#153d3b;text-align:center}
+.kiosk-welcome{width:min(100%,740px);display:flex;flex-direction:column;align-items:center;gap:16px;padding:24px 0}
+.kiosk-logo{width:clamp(58px,10vw,84px);height:auto;object-fit:contain}
+.kiosk-institution{font-size:clamp(15px,2.2vw,22px);font-weight:700;margin:0;line-height:1.4}
+.kiosk-divider{width:44px;height:4px;border-radius:8px;background:#12665d;margin:4px 0}
+.kiosk-welcome h1{font-size:clamp(36px,7vw,76px);line-height:1.04;letter-spacing:-.045em;font-weight:850;margin:0}
+.kiosk-description{font-size:clamp(16px,2.6vw,23px);color:#466762;line-height:1.5;margin:0 0 12px}
+.kiosk-start{display:flex;align-items:center;justify-content:center;gap:18px;width:min(100%,400px);min-height:80px;background:#12665d;color:#fff;border:2px solid #153d3b;border-radius:16px;box-shadow:5px 5px 0 #153d3b;font-size:clamp(22px,4vw,30px);font-weight:800;padding:18px 24px}
+.kiosk-start:active{transform:translate(3px,3px);box-shadow:2px 2px 0 #153d3b}
+.kiosk-hint,.kiosk-footer{font-size:14px;color:#466762;line-height:1.5;margin:0}
+.kiosk-footer{padding:12px 0}
+.survey-wrap{min-height:100vh;min-height:100dvh}
+@media(max-height:550px) and (orientation:landscape){.kiosk-welcome{gap:8px;padding:8px 0}.kiosk-logo{width:45px}.kiosk-welcome h1{font-size:36px}.kiosk-description{margin:0}.kiosk-start{min-height:58px;font-size:22px;padding:10px 20px}.kiosk-footer{padding:4px 0}}
