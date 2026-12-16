@@ -1,0 +1,74 @@
+import {monthlySeries,monthLabel,unitSeries,shareLabel,trendNote,unitNote,trendColor} from '@/lib/report-charts';
+type Cell=string|number|null;type Row=Cell[];
+type Question={code:string;text:string;group:string;type:string};
+type Metric={name:string;mean:number|null;converted:number|null};
+type Payload={format:string;version:number;legacy:boolean;unit:string;period:string;method:string;category:{grade:string;label:string}|null;m:{index:number|null;avg:number|null;total:number;valid:number;comments:number;elements:Metric[]};summary:Row[];elements:Row[];base:string;questions:Question[];rawHeader:Row;records:{id:string;date:string;unit:string;answers:Record<string,number>}[];raw:Row[];demo:{kind:string;label:string;total:number}[];groups:string[][];demographics:Row[];units:Row[];feedback:Row[];dictionary:Row[];monthly:{label:string;total:number}[]};
+const fmt=(n:number)=>new Intl.NumberFormat('id-ID').format(n);
+const dec=(n:number|null)=>n===null?'—':n.toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2});
+const clean=(v:unknown)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/≤/g,'<=').replace(/≥/g,'>=').replace(/[^\u0020-\u007e\u00a0-\u00ff]/g,'?');
+const number=(v:number|null)=>v===null?'—':dec(v);
+const logoPng='data:image/png;base64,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';
+function download(bytes:Uint8Array,type:string,name:string){const blob=new Blob([new Uint8Array(bytes).buffer],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+export async function generate(data:Payload){const {format,version,legacy,unit,period,method,category,m,summary,elements,base,questions,rawHeader,records,raw,demo,groups,demographics,units,feedback,dictionary}=data;
+const c={version,legacy,unit,labels:(_kind:string,value:string)=>value};
+ if(format==='xlsx'){const {default:ExcelJS}=await import('exceljs');const book=new ExcelJS.Workbook();book.creator='RSUD Sultan Muhammad Jamaludin I';function sheet(name:string,rows:Row[]){const s=book.addWorksheet(name,{views:[{state:'frozen',ySplit:1}]});s.addRows(rows);s.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};s.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF176B46'}};s.columns.forEach((col,i)=>{col.width=i===0?32:22});s.eachRow((r,i)=>{r.eachCell(cell=>{cell.alignment={vertical:'top',wrapText:true};if(typeof cell.value==='number')cell.numFmt=Number.isInteger(cell.value)?'0':'0.00';if(i>1&&i%2===0)cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF0F5F1'}}})});return s}
+ sheet('Ringkasan',[['Indikator','Nilai'],...summary]);sheet('Analisis unsur',elements);sheet('Demografi',demographics);sheet('Unit pelayanan',units);sheet('Data mentah',[rawHeader,...raw]);const fb=sheet('Kritik dan saran',[['ID','Tanggal','Unit','Skor','Masukan'],...feedback]);fb.getColumn(5).width=85;const dict=sheet('Kamus pertanyaan',dictionary);dict.getColumn(4).width=90;
+ return download(new Uint8Array(await book.xlsx.writeBuffer()),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',base+'.xlsx')}
+ const monthly=monthlySeries(data.monthly);
+ const mix=unitSeries(demo.filter(r=>r.kind==='unit').map(r=>({label:String(r.label),total:Number(r.total)})));
+ const {PDFDocument,StandardFonts,rgb}=await import('pdf-lib');const pdf=await PDFDocument.create();pdf.setTitle('Laporan Indeks Kepuasan Masyarakat');const font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);const green=rgb(.09,.36,.24),ink=rgb(.12,.18,.15),muted=rgb(.35,.42,.38),line=rgb(.88,.92,.89);let page=pdf.addPage([595.28,841.89]),y=0;
+ const text=(v:unknown,x:number,at:number,size=10,b=false,color=ink)=>page.drawText(clean(v),{x,y:at,size,font:b?bold:font,color});
+ const rule=(at:number)=>page.drawLine({start:{x:36,y:at},end:{x:page.getWidth()-36,y:at},thickness:.6,color:line});
+ let logo:Awaited<ReturnType<typeof pdf.embedPng>>|undefined;try{logo=await pdf.embedPng(logoPng)}catch{/* logo optional */}
+ function header(){const w=page.getWidth(),h=page.getHeight();if(logo)page.drawImage(logo,{x:36,y:h-78,width:33,height:40});text('PEMERINTAH KABUPATEN KAYONG UTARA',78,h-47,10,true,green);text('RSUD Sultan Muhammad Jamaludin I',78,h-64,14,true);page.drawLine({start:{x:36,y:h-88},end:{x:w-36,y:h-88},thickness:2,color:green});y=h-109}
+ function next(landscape=false){page=pdf.addPage(landscape?[841.89,595.28]:[595.28,841.89]);header()}
+ function ensure(height:number){if(y-height<48)next(page.getWidth()>page.getHeight())}
+ function wrap(v:unknown,width:number,size=9,b=false){const words=clean(v).split(/\s+/),out:string[]=[];let s='';for(let word of words){while((b?bold:font).widthOfTextAtSize(word,size)>width&&word.length>1){let cut=word.length-1;while(cut>1&&(b?bold:font).widthOfTextAtSize(word.slice(0,cut),size)>width)cut--;if(s){out.push(s);s=''}out.push(word.slice(0,cut));word=word.slice(cut)}const a=s?s+' '+word:word;if((b?bold:font).widthOfTextAtSize(a,size)>width&&s){out.push(s);s=word}else s=a}if(s)out.push(s);return out.length?out:['']}
+ function paragraph(v:unknown,size=10){const lines=wrap(v,page.getWidth()-72,size);for(const l of lines){ensure(size+5);text(l,36,y,size);y-=size+5}y-=5}
+ function section(v:string){ensure(55);y-=10;text(v,36,y,13,true,green);y-=19}
+ function table(rows:Row[],widths:number[],size=9){const width=widths.reduce((a,b)=>a+b,0);const render=(r:Row,head=false)=>{const lines=r.map((v,i)=>wrap(typeof v==='number'?(Number.isInteger(v)?fmt(v):dec(v)):v,widths[i]-12,size,head));const h=Math.max(22,...lines.map(l=>l.length*(size+3)+10));if(!head&&y-h<48){next(page.getWidth()>page.getHeight());render(rows[0],true)}if(head)page.drawRectangle({x:36,y:y-h,width,height:h,color:green});let x=36;lines.forEach((ls,i)=>{ls.forEach((l,j)=>text(l,x+6,y-size-5-j*(size+3),size,head,head?rgb(1,1,1):ink));x+=widths[i]});y-=h;rule(y)};ensure(50);rows.forEach((r,i)=>render(r,i===0));y-=12}
+ header();text('LAPORAN INDEKS KEPUASAN MASYARAKAT',36,y,16,true,green);y-=24;paragraph('SKM v.'+c.version+' | '+period+' | '+(c.unit||'Semua unit pelayanan'));ensure(100);page.drawRectangle({x:36,y:y-90,width:523,height:90,color:green});text(c.legacy?'NILAI IKM HISTORIS':'INDEKS DESKRIPTIF',50,y-20,10,true,rgb(1,1,1));text(number(m.index),50,y-55,30,true,rgb(1,1,1));text(category?('Mutu '+category.grade+' | '+category.label):'Metode resmi belum ditetapkan',250,y-48,12,true,rgb(1,1,1));y-=106;
+ table([['Indikator','Nilai'],['Total responden',m.total],['Jawaban lengkap',m.valid],['Rata-rata unsur',m.avg],['Kritik dan saran',m.comments]],[300,223]);paragraph(method);
+ // Vector charts stay sharp when printed; existing detail tables are retained.
+ next();section('Grafik survei');paragraph('SKM v.'+c.version+' | '+period+' | '+(c.unit||'Semua unit pelayanan'));
+ const chartColor=(hex:string)=>rgb(Number.parseInt(hex.slice(1,3),16)/255,Number.parseInt(hex.slice(3,5),16)/255,Number.parseInt(hex.slice(5,7),16)/255);
+ section('Tren responden bulanan');paragraph(trendNote,9);
+ if(!monthly.length)paragraph('Belum ada data pada filter ini.');
+ else {
+  ensure(132);
+  const area=page.getWidth()-72,step=area/Math.max(4,monthly.length),max=Math.max(...monthly.map(r=>r.total));
+  const floor=y-96;
+  rule(floor);
+  monthly.forEach((r,i)=>{
+   const center=36+step*(i+.5),width=Math.min(52,step*.58),height=74*r.total/max;
+   page.drawRectangle({x:center-width/2,y:floor,width,height,color:chartColor(trendColor)});
+   const count=fmt(r.total),label=monthLabel(r.label);
+   text(count,center-bold.widthOfTextAtSize(count,8)/2,floor+height+5,8,true);
+   text(label,center-font.widthOfTextAtSize(label,8)/2,floor-13,8,false,muted);
+  });
+  y=floor-27;
+ }
+ section('Distribusi unit pelayanan');paragraph(unitNote,9);
+ if(!mix.length)paragraph('Belum ada data pada filter ini.');
+ else {
+  ensure(38);
+  let x=36;const area=page.getWidth()-72;
+  mix.forEach(r=>{const width=area*r.share;page.drawRectangle({x,y:y-14,width,height:14,color:chartColor(r.color)});x+=width});
+  y-=31;
+  for(const r of mix){
+   const lines=wrap(r.label,350,9),height=lines.length*13+7;
+   ensure(height);
+   page.drawRectangle({x:36,y:y-1,width:8,height:8,color:chartColor(r.color)});
+   lines.forEach((l,i)=>text(l,51,y-i*13,9));
+   const value=fmt(r.total)+' | '+shareLabel(r.share);
+   text(value,page.getWidth()-36-bold.widthOfTextAtSize(value,9),y,9,true);
+   y-=height;
+  }
+ }
+ section('Analisis unsur pelayanan');table(elements,[229,70,72,70,82],8);const low=m.elements.filter(e=>e.mean!==null).sort((a,b)=>(a.mean??0)-(b.mean??0))[0];if(low)paragraph('Prioritas evaluasi: '+low.name+' (rata-rata '+dec(low.mean)+').');
+ for(const [k,l] of groups){section(l);table([['Kategori','Jumlah','Persentase (%)'],...demo.filter(r=>r.kind===k).map(r=>[c.labels(k,String(r.label)),Number(r.total),m.total?Number(r.total)/m.total*100:0])],[303,100,120])}
+ section('Rekap unit pelayanan');table(units,[235,95,105,88],8);paragraph('Masukan tertulis: '+fmt(m.comments)+'. Isi komentar tersedia pada export Excel internal; tidak disertakan pada PDF untuk menjaga kerahasiaan.');
+ if(format==='full'){next(true);section('Lampiran data mentah');paragraph('Kolom Q mengikuti urutan kuesioner versi terpilih. Nama, kontak dan komentar tidak disertakan.');const per=12;for(let offset=0;offset<questions.length;offset+=per){if(offset)next(true);const subset=questions.slice(offset,offset+per);section('Jawaban Q'+(offset+1)+' - Q'+(offset+subset.length));const fixed=[75,85,160];const remaining=(page.getWidth()-72-fixed.reduce((a,b)=>a+b,0))/Math.max(1,subset.length);table([['ID','Tanggal','Unit',...subset.map((_,i)=>'Q'+(offset+i+1))],...records.map(r=>[r.id,r.date,r.unit,...subset.map(q=>typeof r.answers?.[q.code]==='number'?r.answers[q.code]:null)])],[...fixed,...subset.map(()=>remaining)],8)}next();section('Kamus pertanyaan');table(dictionary,[48,75,115,285],8)}
+ const pages=pdf.getPages();pages.forEach((p,i)=>{page=p;rule(38);text('RSUD Sultan Muhammad Jamaludin I | SKM v.'+c.version,36,23,8,false,muted);text((i+1)+' / '+pages.length,p.getWidth()-85,23,8,false,muted)});
+ return download(await pdf.save(),'application/pdf',base+(format==='full'?'-lengkap':'-ringkas')+'.pdf')
+}
