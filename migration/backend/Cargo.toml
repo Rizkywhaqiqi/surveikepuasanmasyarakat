@@ -1,0 +1,9 @@
+[package]
+name = "skm-worker-pilot"
+version = "0.1.0"
+edition = "2021"
+[lib]
+crate-type = ["cdylib"]
+[dependencies]
+worker = "0.5"
+serde_json = "1"
