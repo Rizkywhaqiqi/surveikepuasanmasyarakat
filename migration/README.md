@@ -1,0 +1,2 @@
+# SKM migration pilot
+Isolated React/Vite and Rust Workers scaffold. Not production ready. Existing Next.js app and Neon database remain unchanged. No database credentials or data access in this pilot. Next: inventory existing routes, port survey and auth with parity tests, implement parameterized Neon HTTP access, port reports, compare CPU and latency. Do not deploy to existing survei worker until parity and security checks pass.
