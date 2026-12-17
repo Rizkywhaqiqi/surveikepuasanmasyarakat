@@ -13,6 +13,6 @@ export function db(){
  pool.on('error',(e)=>console.error('[db] idle connection error',{code:(e as {code?:string}).code??'UNKNOWN'}));
  return {
   async query<R extends QueryResultRow=any>(sql:string,args?:unknown[]):Promise<QueryResult<R>>{try{return await pool.query<R>(sql,args)}finally{await pool.end()}},
-  async connect(){try{const client=await pool.connect();return {query:client.query.bind(client) as typeof client.query,release(){client.release();void pool.end().catch(()=>console.error('[db] pool close failed'))}}}catch(e){await pool.end();throw e}}
+  async connect(){try{const client=await pool.connect();return {query:client.query.bind(client) as typeof client.query,release(){client.release();return pool.end()}}}catch(e){await pool.end();throw e}}
  };
 }

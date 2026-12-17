@@ -1,0 +1,11 @@
+# Worker hardening release
+- Public kiosk, survey shell and login are prerendered at build and staged in the asset binding. No private route is staged. Use OpenNext deploy to populate its prerender cache.
+- Server-only named cache for aggregate and immutable config data (60s / 3600s); no public cache of sessions or tokens. Current activation is read directly from PostgreSQL; outdated forms rejected except previously recorded retries.
+- Bcrypt is verified by PostgreSQL pgcrypto at the same cost (10 for existing accounts). Apply database/007_pgcrypto_auth.sql in Neon before deploying. Existing password hashes stay unchanged; previous administrator sessions will be revoked and require login again.
+- Request size limits enforced while reading; login, survey config/submission and reports have separate regional rate limits (shared hospital NAT considered).
+- Export pages use stable increasing IDs and a fixed max-ID boundary. Concurrent edits/deletions to existing historical rows are not a full transactional snapshot.
+- Standard security headers; logs omit invocation request metadata. CSP allows inline scripts/styles needed by Next, no eval.
+- Build uses npm lockfile. npm audit reports ExcelJS transitive findings (archive extraction / glob / uuid); ExcelJS is only used to generate files in the browser, never for importing or extracting user archives. Do not downgrade blindly. Replace or patch the library after comparative export regression tests.
+- No production survey test writes. Test branch used for pgcrypto compatibility. End-to-end release gate: real isolated Neon connection, 10 parallel v0/v1 submissions with retries, all five downloads, monitoring denial on restricted routes, backup restore, production CPU p95/error telemetry.
+- Rotate previously shared DATABASE_URL credential and monitoring password via secure channel; use a scoped DB runtime role and separately stored migration owner credentials. No automatic credential rotation in this commit; avoid interrupting existing users before cutover.
+- Rollback: revert release commit and redeploy previous Worker. The additive pgcrypto extension can stay installed; older hashes and data remain valid.

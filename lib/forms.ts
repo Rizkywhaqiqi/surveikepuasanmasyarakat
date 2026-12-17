@@ -1,4 +1,4 @@
-import {db} from './db';import {unstable_cache} from 'next/cache';import {cache} from 'react';import {randomUUID} from 'node:crypto';import {z} from 'zod';import {SignJWT,jwtVerify} from 'jose';
+import {db} from './db';import {edgeCached} from './edge-cache';import {cache} from 'react';import {randomUUID} from 'node:crypto';import {z} from 'zod';import {SignJWT,jwtVerify} from 'jose';
 export const questionSchema=z.object({code:z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),text:z.string().min(1).max(1000),group:z.string().min(1).max(150),type:z.enum(['rating4','rating10','text'])});
 export const questionsSchema=z.array(questionSchema).min(1).max(100).refine(q=>new Set(q.map(x=>x.code)).size===q.length,'Kode harus unik');
 export type Question=z.infer<typeof questionSchema>;
@@ -7,9 +7,9 @@ export const units=['RANAP BEDAH ANAK','RANAP PENYAKIT DALAM','NIFAS','VK','RADI
 export const legacyEducation=['SD/MI','SMP/MTs/sederajat','SMA/SMK/sederajat','D1/D3','D4/S1','S2 atau lebih'];
 export const legacyJobs=['PNS','TNI/POLRI','Pegawai Swasta','Wirausaha/Swasta','Pelajar/Mahasiswa','Lainnya'];
 export const addresses=['Kepulauan Karimata','Pulau Maya','Seponti','Simpang Hilir','Sukadana','Teluk Batang','Luar Kota'];
-const activationSchedule=unstable_cache(async()=>{const r=await db().query('SELECT version,effective_at FROM skm.activation WHERE effective_at>now() UNION ALL (SELECT version,effective_at FROM skm.activation WHERE effective_at<=now() ORDER BY effective_at DESC,id DESC LIMIT 1) ORDER BY effective_at DESC');return r.rows.map(r=>({version:Number(r.version),at:new Date(r.effective_at).getTime()}))},['skm-active-schedule-v2'],{revalidate:60,tags:['skm-active-version']});
-export async function activeVersion(){const now=Date.now();return (await activationSchedule()).find(r=>r.at<=now)?.version??0}
-const publishedConfig=unstable_cache(async(version:number)=>{const r=await db().query('SELECT questions,biodata FROM skm.form_versions WHERE version=$1',[version]);if(!r.rows.length)throw Error('Versi tidak ditemukan');return {questions:questionsSchema.parse(r.rows[0].questions),biodata:r.rows[0].biodata===null?defaults:bioSchema.parse(r.rows[0].biodata)}},['skm-published-config-v2'],{revalidate:3600,tags:['skm-config']});
+// Always read the effective version: manual and scheduled activation are immediate.
+export async function activeVersion(){const r=await db().query('SELECT version FROM skm.activation WHERE effective_at<=now() ORDER BY effective_at DESC,id DESC LIMIT 1');return Number(r.rows[0]?.version??0)}
+const publishedConfig=(version:number)=>edgeCached('published-config-v3',[version],3600,async()=>{const r=await db().query('SELECT questions,biodata FROM skm.form_versions WHERE version=$1',[version]);if(!r.rows.length)throw Error('Versi tidak ditemukan');return {questions:questionsSchema.parse(r.rows[0].questions),biodata:r.rows[0].biodata===null?defaults:bioSchema.parse(r.rows[0].biodata)}});
 export const getFormConfig=cache(async(version:number)=>version===0?{questions:legacy,biodata:defaults}:publishedConfig(version));
 export async function getQuestions(version:number){return (await getFormConfig(version)).questions}
 function key(){const s=process.env.SESSION_SECRET;if(!s||s.length<32)throw Error('Missing session configuration');return new TextEncoder().encode(s)}
