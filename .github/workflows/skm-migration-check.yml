@@ -42,3 +42,14 @@ jobs:
           npx playwright install --with-deps chromium --only-shell
       - name: Browser smoke with synthetic API only
         run: npm test --prefix migration/browser-tests
+
+      - name: Publish isolated pilot build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: skm-rust-pilot-build
+          path: |
+            migration/frontend/dist/
+            migration/backend/build/worker/
+            migration/backend/wrangler.jsonc
+          if-no-files-found: error
+          retention-days: 3
