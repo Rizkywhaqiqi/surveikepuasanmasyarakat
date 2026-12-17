@@ -1,5 +1,6 @@
 frontend/dist/
 frontend/node_modules/
+frontend/.pilot-public/
 backend/target/
 backend/build/
 backend/.wrangler/
