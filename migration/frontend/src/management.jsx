@@ -14,7 +14,7 @@ export default function Management(){
  useEffect(()=>{load().catch(e=>E(e.message))},[]);
  const action=async (body,message)=>{if(busy)return;if(message&&!window.confirm(message))return;B(true);E('');N('');try{await api(route,body);N('Perubahan berhasil disimpan.');if(body.action==='publish')window.location.assign('/admin/forms');else await load()}catch(e){E(e.message)}finally{B(false)}};
  const title=titles[path];
- if(role!=='admin')return <main className="survey-wrap"><section className="panel" role={error?'alert':'status'}>{error||'Memeriksa sesi…'}{error&&<p><a href="/admin">Kembali ke dashboard</a></p>}</section></main>;
+ if(role!=='admin')return <main className="survey-wrap"><section className="panel" role={error?'alert':'status'}><p>{error||'Memeriksa sesi…'}</p>{error&&<p><a href="/admin">Kembali ke dashboard</a></p>}</section></main>;
  const versions=data?[{version:0,total:10},...(data.versions||[])]:[];
  return <main className="skm-admin"><Sidebar role={role}/><div className="skm-content"><header className="skm-top"><span className="skm-breadcrumb">Administrator / {title}</span><span className="skm-pill">Pilot migrasi</span></header><section className="skm-main"><div className="skm-heading"><div><h1>{title}</h1><p>RSUD Sultan Muhammad Jamaludin I</p></div></div>{error&&<article className="skm-panel" role="alert">{error}</article>}{notice&&<article className="skm-panel" role="status">{notice}</article>}{!data&&path!=='/admin/backup'&&!error&&<article className="skm-panel" role="status">Memuat…</article>}
  {path==='/admin/forms'&&data&&<>

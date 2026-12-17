@@ -11,7 +11,7 @@ Prinsip: hanya mengganti stack. Pertahankan UI, URL, QR, data, kontrak API, rumu
 - [x] Siapkan database pengujian terisolasi tanpa data pribadi production — PostgreSQL sintetis PGlite; Neon test compute belum dibuat
 
 ## P1 — Build
-- [x] Konfigurasi Vite, Rust WASM, Wrangler preview terpisah — konfigurasi dibuat; Vite dan Rust WASM release build lulus; Worker bundle/runtime belum
+- [x] Konfigurasi Vite, Rust WASM, Wrangler preview terpisah — konfigurasi dibuat; Vite dan Rust WASM release build lulus; Worker dry-run bundle lulus; runtime lokal belum
 - [ ] Lockfile, CI build/test, dependency audit — frontend dan Rust lockfile, workflow build-only dibuat; CI commit f62e9a9 PASS; audit npm frontend dan sql-tests 0 temuan; audit root menemukan 12 advisories (2 high, 10 moderate); audit Rust belum; SQL test diperluas
 - [x] Port CSS, assets, layout, routing dan navigasi — halaman publik, login, laporan, form builder, monitoring dan backup terhubung; pemeriksaan visual terhadap baseline tetap di P3.
 
@@ -30,7 +30,7 @@ Prinsip: hanya mengganti stack. Pertahankan UI, URL, QR, data, kontrak API, rumu
 - [ ] Verifikasi visual desktop/mobile, aksesibilitas dan navigasi
 
 ## P4 — Release gates
-- [x] Build Rust WASM dan Vite berhasil — Vite PASS (sebelumnya), Rust release WASM PASS; Worker bundle belum
+- [x] Build Rust WASM dan Vite berhasil — Vite PASS (sebelumnya), Rust release WASM PASS; Worker dry-run lulus
 - [ ] Unit/integration/E2E dan regression tests lulus — HTTP shell dan aset PASS; Rust 29 unit tests dan 25 skenario PostgreSQL sintetis PASS; browser smoke API sintetis desktop/mobile PASS; runtime integration dan regresi penuh belum
 - [ ] IKM, agregat, filter dan export sama dengan baseline
 - [ ] Uji akses langsung role viewer, input invalid, CSRF, XSS, SQL injection
@@ -39,4 +39,4 @@ Prinsip: hanya mengganti stack. Pertahankan UI, URL, QR, data, kontrak API, rumu
 - [ ] Review parity dan keamanan sebelum merge main
 - [ ] Deploy production, smoke test, pantau error dan rollback bila gagal
 
-Status 2026-12-17: 13/27 (48,1%). P0 4/6, P1 2/3, P2 3/6, P3 3/4, P4 1/8. Rust 29 unit tests PASS; WASM release dan Vite build PASS; 25 skenario SQL sintetis PASS; browser mock mencakup pengisian survei, laporan, manajemen dan download PDF/XLSX/CSV/backup. Tahap implementasi bukan bukti runtime Neon, kesetaraan hasil atau layak production. Worker bundle/runtime, audit dependency, parity, keamanan E2E, baseline CPU, preview, cutover dan rollback masih open. Production tidak diubah.
+Status 2026-12-17: 13/27 (48,1%). P0 4/6, P1 2/3, P2 3/6, P3 3/4, P4 1/8. Rust 29 unit tests PASS; WASM release dan Vite build PASS; 25 skenario SQL sintetis PASS; browser mock mencakup pengisian survei, laporan, manajemen dan download PDF/XLSX/CSV/backup. Tahap implementasi bukan bukti runtime Neon, kesetaraan hasil atau layak production. Runtime Worker, audit dependency, parity, keamanan E2E, baseline CPU, preview, cutover dan rollback masih open. Production tidak diubah. Query report v0 yang sama dijalankan read-only di Neon production dan mengembalikan agregat 5.710 total/valid; ini bukan pengujian driver HTTP. Wrangler dry-run lulus (334,05 KiB gzip). Runtime lokal terhalang error jaringan lingkungan; CI smoke ditambahkan.
