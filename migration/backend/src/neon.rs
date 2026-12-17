@@ -1,4 +1,4 @@
-// Server-side, read-only SQL-over-HTTP pilot adapter; no general query endpoint.
+// Server-side SQL-over-HTTP pilot adapter; no general query endpoint.
 use serde_json::{json, Value};
 use worker::{Fetch, Headers, Method, Request, RequestInit, RequestRedirect, Url};
 use worker::wasm_bindgen::JsValue;
@@ -35,6 +35,21 @@ WHERE (f.questions IS NULL OR octet_length(f.questions::text) <= 200000)
 "#;
 
 pub async fn read_active_config(database_url: &str, expected_host: &str) -> Result<Value, DatabaseError> {
+    query(database_url, expected_host, ACTIVE_CONFIG_SQL, &[]).await
+}
+
+/// Only fixed statements in this module can reach the transport.
+pub async fn write_legacy(database_url:&str, expected_host:&str, params:&[Value])->Result<String,DatabaseError> {
+    if params.len()!=18 {return Err(DatabaseError::Config);}
+    let raw=query(database_url,expected_host,crate::legacy_submission::SQL,params).await?;
+    let rows=raw["rows"].as_array().ok_or(DatabaseError::Response)?;
+    if rows.len()!=1 {return Err(DatabaseError::Response);}
+    let row=rows[0].as_array().ok_or(DatabaseError::Response)?;
+    if row.len()!=1 {return Err(DatabaseError::Response);}
+    row[0].as_str().map(str::to_owned).ok_or(DatabaseError::Response)
+}
+
+async fn query(database_url:&str, expected_host:&str, statement:&str, params:&[Value])->Result<Value,DatabaseError> {
     let endpoint = endpoint(database_url, expected_host)?;
     let mut headers = Headers::new();
     for (key,value) in [
@@ -43,7 +58,13 @@ pub async fn read_active_config(database_url: &str, expected_host: &str) -> Resu
         ("Neon-Raw-Text-Output", "true"),
         ("Neon-Array-Mode", "true"),
     ] { headers.set(key, value).map_err(|_| DatabaseError::Config)?; }
-    let body = json!({"query":ACTIVE_CONFIG_SQL,"params":[]}).to_string();
+    // Neon HTTP uses PostgreSQL textual wire parameters, not JSON interpolation.
+    let params:Option<Vec<Value>>=params.iter().map(|p|match p {
+        Value::Null|Value::String(_)=>Some(p.clone()),
+        Value::Number(n)=>Some(Value::String(n.to_string())),
+        _=>None
+    }).collect();
+    let body = json!({"query":statement,"params":params.ok_or(DatabaseError::Config)?}).to_string();
     let mut init = RequestInit::new();
     init.with_method(Method::Post).with_headers(headers)
         .with_redirect(RequestRedirect::Error).with_body(Some(JsValue::from_str(&body)));

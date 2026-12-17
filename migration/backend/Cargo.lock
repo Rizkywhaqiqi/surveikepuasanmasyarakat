@@ -547,6 +547,7 @@ name = "skm-worker-pilot"
 version = "0.1.0"
 dependencies = [
  "base64",
+ "futures-util",
  "hmac",
  "serde",
  "serde_json",

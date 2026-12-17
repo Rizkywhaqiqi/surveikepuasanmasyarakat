@@ -17,12 +17,21 @@
     ]
   },
   "vars": {
-    "PILOT_ENABLE_SURVEY_CONFIG": "0"
+    "PILOT_ENABLE_SURVEY_CONFIG": "0",
+    "PILOT_ENABLE_SUBMISSION": "0"
   },
   "ratelimits": [
     {
       "name": "CONFIG_LIMITER",
       "namespace_id": "2003",
+      "simple": {
+        "limit": 120,
+        "period": 60
+      }
+    },
+    {
+      "name": "SURVEY_LIMITER",
+      "namespace_id": "2002",
       "simple": {
         "limit": 120,
         "period": 60

@@ -8,17 +8,17 @@ Prinsip: hanya mengganti stack. Pertahankan UI, URL, QR, data, kontrak API, rumu
 - [ ] Inventaris seluruh route, komponen, API, schema dan konfigurasi — sebagian: INVENTORY.md
 - [ ] Rekam screenshot desktop/mobile dan contoh PDF/XLSX lama
 - [ ] Rekam CPU p50/p95/p99, latency, error rate dan query count
-- [ ] Siapkan database pengujian terisolasi tanpa data pribadi production
+- [x] Siapkan database pengujian terisolasi tanpa data pribadi production — PostgreSQL sintetis PGlite; Neon test compute belum dibuat
 
 ## P1 — Build
 - [x] Konfigurasi Vite, Rust WASM, Wrangler preview terpisah — konfigurasi dibuat; Vite dan Rust WASM release build lulus; Worker bundle/runtime belum
-- [ ] Lockfile, CI build/test, dependency audit — frontend dan Rust lockfile, workflow build-only dibuat; audit dependency dan hasil CI belum diverifikasi
+- [ ] Lockfile, CI build/test, dependency audit — frontend dan Rust lockfile, workflow build-only dibuat; CI commit sebelumnya PASS; audit dependency masih pending; SQL test ditambahkan
 - [ ] Port CSS, assets, layout, routing dan navigasi tanpa redesign — home, survei dan login sudah terhubung ke Vite; admin lain belum
 
 ## P2 — Backend
-- [ ] Uji Neon HTTP driver dan transaksi; parameterized SQL; secret server-side — adapter HTTP baca-saja dibuat dan unit test guard lulus; belum koneksi Neon nyata
+- [ ] Uji Neon HTTP driver dan transaksi; parameterized SQL; secret server-side — adapter HTTP baca/tulis fixed SQL dengan secret terpisah, guard lulus; belum koneksi Neon nyata
 - [ ] Port autentikasi, session, hashing, rate limit dan role admin/viewer — token form HS256 dan verifikasi lulus, sesi login/role belum
-- [ ] Port konfigurasi survei, validasi dan submission atomik — konfigurasi historis dan validasi jawaban lulus unit test; integrasi dan writes belum
+- [ ] Port konfigurasi survei, validasi dan submission atomik — endpoint historis default-off, validasi dan transaksi atomik lulus unit/SQL sintetis; versi modern dan runtime belum
 - [ ] Port dashboard, analitik, responden, kritik/saran dan riwayat — helper bobot IKM Rust lulus unit test, dashboard belum
 - [ ] Port manajemen form, pengguna, monitoring dan backup
 - [ ] Pertahankan format API, pagination, snapshot dan filter
@@ -31,7 +31,7 @@ Prinsip: hanya mengganti stack. Pertahankan UI, URL, QR, data, kontrak API, rumu
 
 ## P4 — Release gates
 - [x] Build Rust WASM dan Vite berhasil — Vite PASS (sebelumnya), Rust release WASM PASS; Worker bundle belum
-- [ ] Unit/integration/E2E dan regression tests lulus — HTTP shell dan aset PASS; Rust 11 unit tests PASS; browser E2E, integration dan regresi penuh belum
+- [ ] Unit/integration/E2E dan regression tests lulus — HTTP shell dan aset PASS; Rust 14 unit tests dan 5 skenario PostgreSQL sintetis PASS; browser E2E, integration dan regresi penuh belum
 - [ ] IKM, agregat, filter dan export sama dengan baseline
 - [ ] Uji akses langsung role viewer, input invalid, CSRF, XSS, SQL injection
 - [ ] Benchmark concurrency, CPU p95 dan error CPU limit; target <10 ms tanpa melemahkan keamanan
@@ -39,4 +39,4 @@ Prinsip: hanya mengganti stack. Pertahankan UI, URL, QR, data, kontrak API, rumu
 - [ ] Review parity dan keamanan sebelum merge main
 - [ ] Deploy production, smoke test, pantau error dan rollback bila gagal
 
-Status 2026-12-17: 4/27 checklist tercapai. Rust 1.100.1: 11 unit tests PASS, release wasm32-unknown-unknown PASS; Vite build dan HTTP shell sebelumnya PASS. CI workflow dibuat, hasil remote belum terverifikasi. Neon live, autentikasi, submission writes, Worker runtime, benchmark dan deployment masih PENDING. Tidak ada perubahan database atau production.
+Status 2026-12-17: 5/27 checklist tercapai. Rust 1.100.1: 14 unit tests PASS, release wasm32-unknown-unknown PASS; 5 skenario SQL sintetis PASS. Vite build dan HTTP shell sebelumnya PASS. CI commit 5ff713e PASS; CI commit terbaru belum terverifikasi. Neon live, autentikasi, integrasi versi modern, Worker runtime, benchmark dan deployment masih PENDING. Tidak ada perubahan database production atau deployment.
