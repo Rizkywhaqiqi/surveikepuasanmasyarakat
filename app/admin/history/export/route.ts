@@ -9,14 +9,14 @@ export async function GET(req:Request){
  const account=await identity();if(!account)return new Response('Unauthorized',{status:401});
  if(!await permitted(req,'REPORT_LIMITER'))return new Response('Terlalu banyak permintaan',{status:429});
  const p=Object.fromEntries(new URL(req.url).searchParams);const format=p.format||'summary';if(!['summary','raw','pdf','full','xlsx'].includes(format))return new Response('Format tidak valid',{status:400});
- let c=await context(p);if(c.error)return new Response(c.error,{status:400}); const questions=c.qs.filter(q=>q.type!=='text');
+ const c=await context(p);if(c.error)return new Response(c.error,{status:400}); const questions=c.qs.filter(q=>q.type!=='text');
  const rawHeader:Row=['ID responden','Tanggal','Unit','Usia','Jenis kelamin','Pendidikan','Pekerjaan',...questions.map((q,i)=>'Q'+(i+1)+' ['+q.code+']'),'Skor'];
 
  const pageSize=500;
  const part=p.part||'';
  let snapshot=p.snapshot||'';
  if(part){if(!/^\d{1,19}$/.test(snapshot)||BigInt(snapshot)>9223372036854775807n)return new Response('Snapshot tidak valid',{status:400});}
- else{snapshot=String((await c.query('SELECT coalesce(max(response_id),0)::text AS snapshot FROM filtered')).rows[0].snapshot);c=await context({...p,snapshot});}
+ else{snapshot=String((await c.query('SELECT coalesce(max(response_id),0)::text AS snapshot FROM filtered')).rows[0].snapshot);c.pinSnapshot(snapshot);}
  if(part==='records'||part==='feedback'){
   if(!['raw','full','xlsx'].includes(format)||part==='feedback'&&format!=='xlsx')return new Response('Format tidak valid',{status:400});
   const cursor=p.cursor||'0';if(!/^\d{1,19}$/.test(cursor)||BigInt(cursor)>9223372036854775807n)return new Response('Cursor tidak valid',{status:400});
@@ -62,3 +62,4 @@ export async function GET(req:Request){
  const monthly=(await c.aggregate(monthlyTrendSql)).rows.map(r=>({label:String(r.label),total:Number(r.total)}));
  return Response.json({snapshot,format,version:c.version,legacy:c.legacy,unit:c.unit,period,method,category,m,summary,elements,base,questions,rawHeader,records:[],raw:[],demo:demo.map(r=>({kind:String(r.kind),label:c.labels(r.kind,String(r.label)),total:Number(r.total)})),groups,demographics,units,feedback,dictionary,monthly},{headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 }
+
