@@ -1,0 +1,1 @@
+LOCK TABLE skm.activation IN EXCLUSIVE MODE

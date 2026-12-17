@@ -10,6 +10,8 @@ pub mod modern_submission;
 pub mod session;
 pub mod auth;
 pub mod report;
+pub mod management;
+pub mod export;
 
 fn json_status(body: serde_json::Value, status: u16) -> Result<Response> {
     let mut response = Response::from_json(&body)?.with_status(status);
@@ -123,9 +125,13 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     }
     if env.var("PILOT_ENABLE_AUTH").map(|v|v.to_string()=="1").unwrap_or(false){
         if req.method()==Method::Post && path=="/api/login" { return auth::login(req,&env).await.or_else(|_|json_status(serde_json::json!({"error":"Layanan autentikasi belum siap."}),503)); }
+        if env.var("PILOT_ENABLE_MANAGEMENT").map(|v|v.to_string()=="1").unwrap_or(false) && matches!(path.as_str(),"/api/admin/forms"|"/api/admin/monitoring"|"/api/admin/backup") {
+            return management::handle(req,&env,&path).await.or_else(|_|json_status(serde_json::json!({"error":"Layanan pengelolaan belum siap. Coba lagi."}),503));
+        }
         let result=match (req.method(),path.as_str()){
             (Method::Post,"/api/logout")=>Some(auth::logout(&req)),
             (Method::Get,"/api/session")=>Some(auth::whoami(&req,&env).await),
+            (Method::Get,"/admin/history/export") if env.var("PILOT_ENABLE_REPORT").map(|v|v.to_string()=="1").unwrap_or(false)=>Some(export::handle(&req,&env).await),
             (Method::Get,"/api/admin/report") if env.var("PILOT_ENABLE_REPORT").map(|v|v.to_string()=="1").unwrap_or(false)=>Some(report::handle(&req,&env).await),
             _=>None
         };
@@ -141,7 +147,9 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Err(_)=>return json_status(serde_json::json!({"error":"Layanan autentikasi belum siap."}),503)
         };
         let normalized=path.trim_end_matches('/');
-        if !matches!(normalized,"/admin"|"/admin/analytics"|"/admin/respondents"|"/admin/feedback"|"/admin/history") {
+        let management_page=matches!(normalized,"/admin/forms"|"/admin/monitoring"|"/admin/backup");
+        if management_page && account.role!=session::Role::Admin{return json_status(serde_json::json!({"error":"Akses administrator diperlukan."}),403)}
+        if !(matches!(normalized,"/admin"|"/admin/analytics"|"/admin/respondents"|"/admin/feedback"|"/admin/history") || management_page && env.var("PILOT_ENABLE_MANAGEMENT").map(|v|v.to_string()=="1").unwrap_or(false)) {
             if account.role==session::Role::Viewer{return json_status(serde_json::json!({"error":"Akses administrator diperlukan."}),403)}
             return json_status(serde_json::json!({"error":"Fitur belum tersedia pada pilot."}),503);
         }

@@ -77,12 +77,26 @@ pub async fn check_identity(db:&str,host:&str,i:&crate::session::Identity)->Resu
 }
 
 pub async fn report(db:&str,host:&str,params:&[Value])->Result<Value,DatabaseError>{
- if params.len()!=10{return Err(DatabaseError::Config)}
+ if params.len()!=12{return Err(DatabaseError::Config)}
  let raw=query(db,host,include_str!("../sql/report.sql"),params).await?;
  let row=raw["rows"].as_array().filter(|r|r.len()==1).ok_or(DatabaseError::Response)?;
  serde_json::from_str(row[0][0].as_str().ok_or(DatabaseError::Response)?).map_err(|_|DatabaseError::Response)
 }
-async fn query(database_url:&str, expected_host:&str, statement:&str, params:&[Value])->Result<Value,DatabaseError> {
+fn prepared(statement:&str,params:&[Value])->Result<Value,DatabaseError>{
+    let params:Option<Vec<Value>>=params.iter().map(|p|match p {Value::Null|Value::String(_)=>Some(p.clone()),Value::Number(n)=>Some(Value::String(n.to_string())),_=>None}).collect();
+    Ok(json!({"query":statement,"params":params.ok_or(DatabaseError::Config)?}))
+}
+pub(crate) async fn query(database_url:&str,expected_host:&str,statement:&str,params:&[Value])->Result<Value,DatabaseError>{
+    transport(database_url,expected_host,prepared(statement,params)?,false).await
+}
+// Two fixed SQL statements in one Neon HTTP transaction; the lock is acquired
+// in a separate statement so READ COMMITTED sees the previous writer's commit.
+pub(crate) async fn locked_query(database_url:&str,expected_host:&str,lock:&str,statement:&str,params:&[Value])->Result<Value,DatabaseError>{
+    let payload=json!({"queries":[prepared(lock,&[])?,prepared(statement,params)?]});
+    let result=transport(database_url,expected_host,payload,true).await?;
+    result["results"].as_array().filter(|r|r.len()==2).map(|r|r[1].clone()).ok_or(DatabaseError::Response)
+}
+async fn transport(database_url:&str, expected_host:&str, payload:Value,batch:bool)->Result<Value,DatabaseError> {
     let endpoint = endpoint(database_url, expected_host)?;
     let mut headers = Headers::new();
     for (key,value) in [
@@ -91,13 +105,8 @@ async fn query(database_url:&str, expected_host:&str, statement:&str, params:&[V
         ("Neon-Raw-Text-Output", "true"),
         ("Neon-Array-Mode", "true"),
     ] { headers.set(key, value).map_err(|_| DatabaseError::Config)?; }
-    // Neon HTTP uses PostgreSQL textual wire parameters, not JSON interpolation.
-    let params:Option<Vec<Value>>=params.iter().map(|p|match p {
-        Value::Null|Value::String(_)=>Some(p.clone()),
-        Value::Number(n)=>Some(Value::String(n.to_string())),
-        _=>None
-    }).collect();
-    let body = json!({"query":statement,"params":params.ok_or(DatabaseError::Config)?}).to_string();
+    if batch{headers.set("Neon-Batch-Isolation-Level","ReadCommitted").map_err(|_|DatabaseError::Config)?;}
+    let body=payload.to_string();
     let mut init = RequestInit::new();
     init.with_method(Method::Post).with_headers(headers)
         .with_redirect(RequestRedirect::Error).with_body(Some(JsValue::from_str(&body)));

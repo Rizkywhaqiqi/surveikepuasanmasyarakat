@@ -3,7 +3,7 @@ use std::collections::HashSet;
 
 const LEGACY: &str = include_str!("../fixtures/legacy-config.json");
 
-fn valid_questions(questions: &Value) -> bool {
+pub(crate) fn valid_questions(questions: &Value) -> bool {
     let Some(items) = questions.as_array() else { return false; };
     let mut codes = HashSet::new();
     !items.is_empty() && items.len() <= 100 && items.iter().all(|q| {

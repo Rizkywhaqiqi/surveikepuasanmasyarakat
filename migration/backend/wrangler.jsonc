@@ -22,7 +22,8 @@
     "PILOT_ENABLE_SUBMISSION": "0",
     "PILOT_ENABLE_MODERN": "0",
     "PILOT_ENABLE_AUTH": "0",
-    "PILOT_ENABLE_REPORT": "0"
+    "PILOT_ENABLE_REPORT": "0",
+    "PILOT_ENABLE_MANAGEMENT": "0"
   },
   "ratelimits": [
     {"name":"REPORT_LIMITER","namespace_id":"2004","simple":{"limit":60,"period":60}},

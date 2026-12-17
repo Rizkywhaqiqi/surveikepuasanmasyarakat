@@ -12,7 +12,7 @@ fn valid_date(s:&str)->Option<(u32,u32,u32)>{
 }
 fn date(y:u32,m:u32,d:u32)->String{format!("{:04}-{:02}-{:02}",y+(m-1)/12,(m-1)%12+1,d)}
 fn next_day(y:u32,m:u32,d:u32)->String{if d<days(y,m){date(y,m,d+1)}else{date(y,m+1,1)}}
-fn params(url:&Url,today:&str)->Option<Vec<Value>>{
+pub(crate) fn params(url:&Url,today:&str)->Option<Vec<Value>>{
  let pairs:std::collections::HashMap<_,_>=url.query_pairs().into_owned().collect();
  let get=|k:&str|pairs.get(k).map(String::as_str).unwrap_or("");
  let (cy,cm,_)=valid_date(today)?;
@@ -36,9 +36,9 @@ fn params(url:&Url,today:&str)->Option<Vec<Value>>{
  let page=if get("page").is_empty(){1}else{get("page").parse::<u32>().ok().filter(|p|(1..=100000).contains(p))?};
  let snapshot=if get("snapshot").is_empty(){None}else{Some(get("snapshot").parse::<i64>().ok().filter(|n|*n>=0)?.to_string())};
  let legacy:Value=serde_json::from_str(LEGACY).ok()?;
- Some(vec![json!(version),json!(legacy["questions"].to_string()),json!(legacy["biodata"].to_string()),json!(start),json!(end),json!(get("unit").chars().take(150).collect::<String>()),json!(section),json!(get("q").trim().chars().take(150).collect::<String>()),json!((page-1)*15),json!(snapshot)])
+ Some(vec![json!(version),json!(legacy["questions"].to_string()),json!(legacy["biodata"].to_string()),json!(start),json!(end),json!(get("unit").chars().take(150).collect::<String>()),json!(section),json!(get("q").trim().chars().take(150).collect::<String>()),json!((page-1)*15),json!(snapshot),json!(if matches!(get("sort"),"id"|"unit"|"age"|"education"|"occupation"|"score"){get("sort")}else{"date"}),json!(if get("dir")=="asc"{"asc"}else{"desc"})])
 }
-fn metrics(data:&mut Value)->Option<()>{
+pub(crate) fn metrics(data:&mut Value)->Option<()>{
  let legacy=data["version"].as_u64()?==0;
  let questions=data["questions"].as_array()?;
  let mut groups:Vec<(String,Vec<String>)>=Vec::new();
@@ -64,7 +64,7 @@ fn metrics(data:&mut Value)->Option<()>{
  Some(())
 }
 pub async fn handle(req:&Request,env:&Env)->Result<Response>{
- if auth::identity(req,env).await?.is_none(){return json_status(json!({"error":"Silakan login."}),401)}
+ let Some(identity)=auth::identity(req,env).await?else{return json_status(json!({"error":"Silakan login."}),401)};
  let limiter=env.get_binding::<RateLimiter>("REPORT_LIMITER")?;
  let key=req.headers().get("cf-connecting-ip")?.unwrap_or_else(||"unknown".into());
  if !limiter.limit(key).await?.success{return json_status(json!({"error":"Terlalu banyak permintaan."}),429)}
@@ -72,11 +72,12 @@ pub async fn handle(req:&Request,env:&Env)->Result<Response>{
  let Some(p)=params(&req.url()?,&date)else{return json_status(json!({"error":"Filter tidak valid."}),400)};
  let db=env.secret("PILOT_REPORT_DATABASE_URL")?.to_string();let host=env.var("PILOT_DATABASE_HOST")?.to_string();
  let mut data=neon::report(&db,&host,&p).await.map_err(|_|Error::RustError("Pilot report unavailable".into()))?;
+ if identity.role==crate::session::Role::Viewer{if let Some(rows)=data["demography"].as_array_mut(){rows.retain(|r|r["kind"]!="address")}}
  metrics(&mut data).ok_or_else(||Error::RustError("Invalid pilot report".into()))?;
  json_status(data,200)
 }
 // Pontianak is UTC+7, no daylight saving time.
-fn js_sys_date()->String{
+pub(crate) fn js_sys_date()->String{
  let d=worker::js_sys::Date::new(&worker::wasm_bindgen::JsValue::from_f64(worker::js_sys::Date::now()+7.0*3600000.0));
  format!("{:04}-{:02}-{:02}",d.get_utc_full_year(),d.get_utc_month()+1,d.get_utc_date())
 }
