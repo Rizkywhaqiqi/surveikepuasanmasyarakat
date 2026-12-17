@@ -1,0 +1,3 @@
+import React,{useEffect,useState} from 'react';
+import {createRoot} from 'react-dom/client';
+function App(){const [status,setStatus]=useState('Memeriksa API…');useEffect(()=>{const controller=new AbortController();fetch('/api/health',{signal:controller.signal,cache:'no-store'}).then(async r=>{if(!r.ok)throw Error();const data=await r.json();setStatus(data.ok?'API Rust aktif':'API tidak siap')}).catch(()=>{if(!controller.signal.aborted)setStatus('API belum tersedia')});return()=>controller.abort()},[]);return <main><h1>Survei Kepuasan Masyarakat</h1><p>RSUD Sultan Muhammad Jamaludin I — lingkungan pengembangan</p><p role="status">{status}</p><p>Belum menerima pengisian survei.</p></main>};createRoot(document.getElementById('root')).render(<App/>);
