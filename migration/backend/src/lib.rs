@@ -6,6 +6,9 @@ pub mod form_config;
 pub mod token;
 pub mod submission;
 pub mod legacy_submission;
+pub mod modern_submission;
+pub mod session;
+pub mod auth;
 
 fn json_status(body: serde_json::Value, status: u16) -> Result<Response> {
     let mut response = Response::from_json(&body)?.with_status(status);
@@ -25,8 +28,8 @@ async fn config(req: &Request, env: &Env) -> Result<Response> {
     let secret=env.secret("PILOT_SESSION_SECRET")?.to_string();
     let raw=neon::read_active_config(&connection,&expected_host).await.map_err(|_| Error::RustError("Database config unavailable".into()))?;
     let (version,questions,biodata)=form_config::decode_config(&raw).ok_or_else(|| Error::RustError("Invalid form config".into()))?;
-    // Modern biodata-schema parity and all submission writes are deliberately gated.
-    if version!=0 { return json_status(serde_json::json!({"error":"Versi modern belum tersedia pada pilot."}),503); }
+    // Modern form and submission use independent default-off pilot flags.
+    if version!=0 && !modern_enabled(env) { return json_status(serde_json::json!({"error":"Versi modern belum tersedia pada pilot."}),503); }
     let token=token::sign_form(&secret, version, &uuid::Uuid::new_v4().to_string(), Date::now().as_millis()/1000)
         .ok_or_else(|| Error::RustError("Invalid pilot secret".into()))?;
     json_status(form_config::response_body(version,questions,biodata,token),200)
@@ -62,14 +65,26 @@ async fn submit(mut req:Request, env:&Env)->Result<Response>{
     let Some((version,id))=verified else {
         return json_status(serde_json::json!({"error":"Sesi survei berakhir. Buka ulang kuesioner."}),409);
     };
-    if version!=0{return json_status(serde_json::json!({"error":"Versi modern belum tersedia pada pilot."}),503);}
-    let params=match legacy_submission::parameters(&input,&id){
-        Ok(p)=>p,Err(error)=>return json_status(serde_json::json!({"error":error}),400)
-    };
-    // Separate secret; the configuration reader cannot perform writes.
+    if version!=0 && !modern_enabled(env){return json_status(serde_json::json!({"error":"Versi modern belum tersedia pada pilot."}),503);}
     let write_url=env.secret("PILOT_WRITE_DATABASE_URL")?.to_string();
     let expected_host=env.var("PILOT_DATABASE_HOST")?.to_string();
-    let outcome=neon::write_legacy(&write_url,&expected_host,&params).await.map_err(|_|Error::RustError("Pilot write unavailable".into()))?;
+    let outcome=if version==0{
+        let params=match legacy_submission::parameters(&input,&id){
+            Ok(p)=>p,Err(error)=>return json_status(serde_json::json!({"error":error}),400)
+        };
+        neon::write_legacy(&write_url,&expected_host,&params).await
+    }else{
+        let read_url=env.secret("PILOT_DATABASE_URL")?.to_string();
+        let raw=neon::read_version(&read_url,&expected_host,version).await.map_err(|_|Error::RustError("Pilot config unavailable".into()))?;
+        let Some((v,questions,fields))=form_config::decode_config(&raw)else{return json_status(serde_json::json!({"error":"Kuesioner belum dapat dimuat. Coba lagi."}),503)};
+        if v!=version{return json_status(serde_json::json!({"error":"Versi kuesioner telah berubah. Buka ulang survei."}),409)}
+        let questions_raw=raw["rows"][0][1].as_str().ok_or_else(||Error::RustError("Missing config".into()))?;
+        let fields_raw=raw["rows"][0][2].as_str();
+        let params=match modern_submission::parameters(&input,&id,version,&questions,&fields,questions_raw,fields_raw){
+            Ok(p)=>p,Err(error)=>return json_status(serde_json::json!({"error":error}),400)
+        };
+        neon::write_modern(&write_url,&expected_host,&params).await
+    }.map_err(|_|Error::RustError("Pilot write unavailable".into()))?;
     match outcome.as_str(){
         "created"=>json_status(serde_json::json!({"ok":true}),201),
         "duplicate"=>json_status(serde_json::json!({"ok":true,"duplicate":true}),200),
@@ -80,6 +95,8 @@ async fn submit(mut req:Request, env:&Env)->Result<Response>{
     }
 }
 
+fn modern_enabled(env:&Env)->bool{env.var("PILOT_ENABLE_MODERN").map(|v|v.to_string()=="1").unwrap_or(false)}
+
 #[event(fetch)]
 pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     let path = req.path();
@@ -88,7 +105,7 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     if req.method() == Method::Get && path == "/api/health" {
         return json_status(serde_json::json!({
             "ok": true, "service": "skm-pilot", "surveyConfigEnabled": enabled,
-            "submissionEnabled": write_enabled, "databaseReady": false, "productionReady": false
+            "submissionEnabled": write_enabled, "modernEnabled":enabled && modern_enabled(&env), "databaseReady": false, "productionReady": false
         }), 200);
     }
     if enabled && req.method()==Method::Get && path=="/api/survei/config" {
@@ -103,6 +120,15 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Err(_)=>json_status(serde_json::json!({"error":"Survei belum tersimpan. Silakan coba lagi."}),500)
         };
     }
-    // No login or private records in the pilot.
+    if env.var("PILOT_ENABLE_AUTH").map(|v|v.to_string()=="1").unwrap_or(false){
+        let result=match (req.method(),path.as_str()){
+            (Method::Post,"/api/login")=>Some(auth::login(req,&env).await),
+            (Method::Post,"/api/logout")=>Some(auth::logout(&req)),
+            (Method::Get,"/api/session")=>Some(auth::whoami(&req,&env).await),
+            _=>None
+        };
+        if let Some(result)=result{return result.or_else(|_|json_status(serde_json::json!({"error":"Layanan autentikasi belum siap."}),503))}
+    }
+    // No private records in the pilot.
     json_status(serde_json::json!({"error":"Layanan belum tersedia pada lingkungan migrasi."}), 503)
 }

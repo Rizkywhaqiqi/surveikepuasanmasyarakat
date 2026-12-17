@@ -31,9 +31,9 @@ pub fn decode_config(response: &Value) -> Option<(u32, Value, Value)> {
     let questions: Value = serde_json::from_str(row[1].as_str()?).ok()?;
     let biodata: Value = if row[2].is_null() { legacy["biodata"].clone() }
         else { serde_json::from_str(row[2].as_str()?).ok()? };
-    // Modern configuration is available only after full biodata schema parity.
+    // Validate modern field definitions before exposing the config.
     // Do not silently substitute the old survey or publish an unchecked form.
-    if !valid_questions(&questions) || !biodata.is_array() { return None; }
+    if !valid_questions(&questions) || !crate::modern_submission::validate_fields(&biodata) { return None; }
     Some((version, questions, biodata))
 }
 

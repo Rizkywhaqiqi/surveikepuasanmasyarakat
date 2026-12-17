@@ -41,12 +41,39 @@ pub async fn read_active_config(database_url: &str, expected_host: &str) -> Resu
 /// Only fixed statements in this module can reach the transport.
 pub async fn write_legacy(database_url:&str, expected_host:&str, params:&[Value])->Result<String,DatabaseError> {
     if params.len()!=18 {return Err(DatabaseError::Config);}
-    let raw=query(database_url,expected_host,crate::legacy_submission::SQL,params).await?;
+    write_result(database_url,expected_host,crate::legacy_submission::SQL,params).await
+}
+
+pub async fn read_version(database_url:&str,expected_host:&str,version:u32)->Result<Value,DatabaseError>{
+    query(database_url,expected_host,"SELECT version::text,questions::text,biodata::text FROM skm.form_versions WHERE version=$1::integer AND octet_length(questions::text)<=200000 AND (biodata IS NULL OR octet_length(biodata::text)<=2000000)",&[json!(version)]).await
+}
+
+pub async fn write_modern(database_url:&str,expected_host:&str,params:&[Value])->Result<String,DatabaseError>{
+    if params.len()!=16{return Err(DatabaseError::Config)}
+    write_result(database_url,expected_host,crate::modern_submission::SQL,params).await
+}
+
+async fn write_result(database_url:&str,expected_host:&str,sql:&str,params:&[Value])->Result<String,DatabaseError>{
+    let raw=query(database_url,expected_host,sql,params).await?;
+
     let rows=raw["rows"].as_array().ok_or(DatabaseError::Response)?;
     if rows.len()!=1 {return Err(DatabaseError::Response);}
     let row=rows[0].as_array().ok_or(DatabaseError::Response)?;
     if row.len()!=1 {return Err(DatabaseError::Response);}
     row[0].as_str().map(str::to_owned).ok_or(DatabaseError::Response)
+}
+
+pub async fn login(db:&str,host:&str,u:&str,p:&str)->Result<Option<crate::session::Identity>,DatabaseError>{
+ let raw=query(db,host,include_str!("../sql/login.sql"),&[json!(u),json!(p)]).await?;
+ Ok(crate::auth::decode_login(&raw))
+}
+pub async fn check_identity(db:&str,host:&str,i:&crate::session::Identity)->Result<bool,DatabaseError>{
+ let (sql,param)=match i.role{
+  crate::session::Role::Admin=>(include_str!("../sql/session-admin.sql"),json!(i.av)),
+  crate::session::Role::Viewer=>(include_str!("../sql/session-viewer.sql"),json!(i.sv))
+ };
+ let raw=query(db,host,sql,&[json!(i.id),param]).await?;
+ Ok(raw["rows"].as_array().is_some_and(|r|r.len()==1))
 }
 
 async fn query(database_url:&str, expected_host:&str, statement:&str, params:&[Value])->Result<Value,DatabaseError> {

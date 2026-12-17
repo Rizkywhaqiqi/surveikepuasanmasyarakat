@@ -18,7 +18,9 @@
   },
   "vars": {
     "PILOT_ENABLE_SURVEY_CONFIG": "0",
-    "PILOT_ENABLE_SUBMISSION": "0"
+    "PILOT_ENABLE_SUBMISSION": "0",
+    "PILOT_ENABLE_MODERN": "0",
+    "PILOT_ENABLE_AUTH": "0"
   },
   "ratelimits": [
     {
@@ -34,6 +36,14 @@
       "namespace_id": "2002",
       "simple": {
         "limit": 120,
+        "period": 60
+      }
+    },
+    {
+      "name": "LOGIN_LIMITER",
+      "namespace_id": "2001",
+      "simple": {
+        "limit": 10,
         "period": 60
       }
     }

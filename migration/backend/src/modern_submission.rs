@@ -1,0 +1,104 @@
+use serde_json::{Value,json,Map};
+use std::collections::HashSet;
+use crate::{legacy_submission::valid_date,submission::validate_answers};
+pub const SQL:&str=include_str!("../sql/modern-submission.sql");
+
+fn len(s:&str)->usize{s.encode_utf16().count()}
+fn bounded(v:&Value,max:usize)->bool{v.as_str().is_some_and(|s|!s.trim().is_empty()&&len(s)<=max)}
+fn core_type(k:&str)->Option<&'static str>{match k{
+ "unit"|"education"|"occupation"=>Some("select"),"service_date"=>Some("date"),"age"=>Some("number"),
+ "name"=>Some("text"),"email"=>Some("email"),"phone"=>Some("tel"),"disability"=>Some("multiselect"),_=>None}}
+fn choice_kind(t:&str)->bool{matches!(t,"select"|"radio"|"multiselect")}
+fn max_code(k:&str)->Option<u32>{match k{"education"=>Some(8),"occupation"=>Some(11),"disability"=>Some(4),_=>None}}
+pub fn validate_fields(v:&Value)->bool{
+ let Some(fields)=v.as_array()else{return false};
+ if !(2..=60).contains(&fields.len()){return false}
+ let mut keys=HashSet::new();
+ for f in fields{
+  let (Some(k),Some(t),Some(_),Some(_),Some(opts))=(f["key"].as_str(),f["type"].as_str(),f["visible"].as_bool(),f["required"].as_bool(),f["options"].as_array())else{return false};
+  if k.is_empty()||k.len()>50||!k.as_bytes()[0].is_ascii_lowercase()||!k.bytes().all(|c|c.is_ascii_lowercase()||c.is_ascii_digit()||c==b'_')||matches!(k,"constructor"|"prototype"|"__proto__")||!keys.insert(k)||!bounded(&f["label"],150){return false}
+  if !matches!(t,"text"|"number"|"date"|"email"|"tel"|"select"|"multiselect"|"textarea"|"radio")||core_type(k).is_some_and(|x|x!=t)||opts.len()>100{return false}
+  let mut vals=HashSet::new();
+  for o in opts{
+   if !bounded(&o["value"],150)||!bounded(&o["label"],150){return false}
+   let s=o["value"].as_str().unwrap();
+   if s.trim()!=s || (choice_kind(t)&&!vals.insert(s)){return false}
+   if let Some(max)=max_code(k){if !s.bytes().all(|b|b.is_ascii_digit())||!s.parse::<u32>().is_ok_and(|n|(1..=max).contains(&n)){return false}}
+  }
+  if choice_kind(t)&&opts.is_empty(){return false}
+  if matches!(k,"unit"|"service_date")&&(f["visible"]!=true||f["required"]!=true){return false}
+ }
+ keys.contains("unit")&&keys.contains("service_date")
+}
+// Matches the legacy Zod email pattern for ASCII addresses.
+fn email(s:&str)->bool{
+ let Some((local,domain))=s.split_once('@')else{return false};
+ let common=|b:u8|b.is_ascii_alphanumeric()||matches!(b,b'_'|b'+'|b'-');
+ if !local.bytes().last().is_some_and(common)||!local.split('.').all(|p|!p.is_empty()&&p.bytes().all(|b|common(b)||b==39)){return false}
+ let parts=domain.split('.').collect::<Vec<_>>();
+ parts.len()>=2&&parts.last().is_some_and(|p|p.len()>=2&&p.bytes().all(|b|b.is_ascii_alphabetic()))&&parts[..parts.len()-1].iter().all(|p|p.bytes().next().is_some_and(|b|b.is_ascii_alphanumeric())&&p.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-'))
+}
+fn number(s:&str)->Option<f64>{
+ let s=s.trim(); if s.is_empty(){return None}
+ let n=if s.starts_with("0x")||s.starts_with("0X"){u64::from_str_radix(&s[2..],16).ok()? as f64}
+ else if s.starts_with("0b")||s.starts_with("0B"){u64::from_str_radix(&s[2..],2).ok()? as f64}
+ else if s.starts_with("0o")||s.starts_with("0O"){u64::from_str_radix(&s[2..],8).ok()? as f64}
+ else{s.parse().ok()?}; n.is_finite().then_some(n)
+}
+fn allowed(f:&Value,s:&str)->bool{f["options"].as_array().unwrap().iter().any(|o|o["value"]==s)}
+fn normalize(fields:&Value,raw:&Value)->Option<Map<String,Value>>{
+ if !validate_fields(fields){return None}
+ let raw=raw.as_object()?;
+ // The original schema checks shape even for unknown/hidden values, then discards them.
+ if raw.values().any(|v|!v.is_string()&&!v.as_array().is_some_and(|a|a.len()<=100&&a.iter().all(Value::is_string))){return None}
+ let mut out=Map::new();
+ for f in fields.as_array()?{
+  if f["visible"]!=true{continue}
+  let k=f["key"].as_str()?;let t=f["type"].as_str()?;
+  let v=raw.get(k);
+  if v.is_none_or(|v|v==""||v.as_array().is_some_and(Vec::is_empty)){
+   if f["required"]==true{return None}continue
+  }
+  let v=v?;
+  if t=="multiselect"{
+   let mut seen=HashSet::new();
+   if !v.as_array()?.iter().all(|x|x.as_str().is_some_and(|s|seen.insert(s)&&allowed(f,s))){return None}
+  }else{
+   let s=v.as_str()?;
+   if len(s)>if t=="textarea"{2000}else{150}{return None}
+   if choice_kind(t)&&!allowed(f,s){return None}
+   if t=="date"&&!valid_date(s){return None}
+   if t=="email"&&!email(s){return None}
+   if t=="number"&&number(s).is_none(){return None}
+   if k=="age"&&!number(s).is_some_and(|n|n.fract()==0.0&&(0.0..=120.0).contains(&n)){return None}
+   if k=="phone"&&len(s)>40{return None}
+  }
+  out.insert(k.to_owned(),v.clone());
+ }
+ Some(out)
+}
+pub fn parameters(input:&Value,id:&str,version:u32,questions:&Value,fields:&Value,stored_questions:&str,stored_fields:Option<&str>)->Result<Vec<Value>,&'static str>{
+ let err="Periksa biodata";
+ if version==0||version>i32::MAX as u32||uuid::Uuid::parse_str(id).is_err(){return Err(err)}
+ let bio=normalize(fields,&input["biodata"]).ok_or(err)?;
+ let answers=&input["answers"];if !validate_answers(questions,answers){return Err("Periksa jawaban")}
+ let opt=|k:&str|bio.get(k).cloned().unwrap_or(Value::Null);
+ let numeric=|k:&str,max:f64,min:f64|->Option<Value>{
+  match bio.get(k){None=>Some(Value::Null),Some(v)=>{let n=number(v.as_str()?)?;(n.fract()==0.0&&(min..=max).contains(&n)).then(||json!(n as i64))}}
+ };
+ let mut dis=Vec::new();
+ if let Some(v)=bio.get("disability"){for x in v.as_array().ok_or(err)?{dis.push(x.as_str().and_then(|s|s.parse::<u32>().ok()).filter(|n|(1..=4).contains(n)).ok_or(err)?.to_string());}}
+ Ok(vec![json!(id),json!(version),opt("name"),opt("email"),opt("phone"),opt("service_date"),numeric("age",120.0,0.0).ok_or(err)?,numeric("education",8.0,1.0).ok_or(err)?,numeric("occupation",11.0,1.0).ok_or(err)?,json!(format!("{{{}}}",dis.join(","))),json!(answers.to_string()),json!(format!("skm-v{version}")),opt("unit"),json!(Value::Object(bio).to_string()),json!(stored_questions),stored_fields.map_or(Value::Null,|s|json!(s))])
+}
+#[cfg(test)]
+mod tests{
+ use super::*;
+ fn defaults()->Value{serde_json::from_str::<Value>(include_str!("../fixtures/legacy-config.json")).unwrap()["biodata"].clone()}
+ fn q()->Value{json!([{"code":"r","type":"rating10"}])}
+ fn sample()->Value{json!({"biodata":{"unit":"FARMASI","service_date":"2024-02-29","age":"23","education":"6","occupation":"1","disability":["1","4"],"email":"a+b@example.com","unknown":"ignored"},"answers":{"r":10}})}
+ fn params(p:&Value,f:&Value)->Result<Vec<Value>,&'static str>{parameters(p,"00000000-0000-4000-8000-000000000001",2,&q(),f,"[]",None)}
+ #[test]fn config_core_and_options(){let f=defaults();assert!(validate_fields(&f));let mut bad=f.clone();bad[0]["required"]=json!(false);assert!(!validate_fields(&bad));let mut bad=f.clone();bad[0]["options"][1]["value"]=bad[0]["options"][0]["value"].clone();assert!(!validate_fields(&bad));}
+ #[test]fn modern_parameter_mapping(){let p=params(&sample(),&defaults()).unwrap();assert_eq!(p.len(),16);assert_eq!(p[9],"{1,4}");assert_eq!(p[11],"skm-v2");assert_eq!(p[6],23);assert!(!p[13].as_str().unwrap().contains("unknown"));}
+ #[test]fn invalid_dynamic_values(){for (k,v) in [("age",json!("121")),("email",json!("bad")),("disability",json!(["1","1"])),("service_date",json!("2025-02-29")),("unit",json!("x")),("education",json!("9"))]{let mut p=sample();p["biodata"][k]=v;assert!(params(&p,&defaults()).is_err(),"{k}");}}
+ #[test]fn hidden_and_optional_fields(){let mut f=defaults();f[2]["visible"]=json!(false);let p=params(&sample(),&f).unwrap();assert!(p[6].is_null());assert!(!p[13].as_str().unwrap().contains("\"age\""));}
+}

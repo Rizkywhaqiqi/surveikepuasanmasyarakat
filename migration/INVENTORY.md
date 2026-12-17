@@ -4,7 +4,7 @@
 - / — app/page.tsx, CSS dan aset asli
 - /survei — survey-loader, survey-client, bio-fields, validasi biodata asli
 - /admin/login — komponen login dan CSS asli
-- Navigasi URL relatif tetap dipakai; backend pilot belum melayani login atau penyimpanan.
+- Navigasi URL relatif tetap dipakai; backend pilot login, sesi dan penyimpanan historis/modern diport, default-off; runtime belum diuji.
 
 ## Halaman yang masih perlu dimigrasikan
 - /admin, /admin/analytics, /admin/respondents, /admin/feedback
@@ -23,8 +23,8 @@
 ## Database
 - public.respondents/public.survey_responses (historis)
 - skm.submissions, skm.form_versions, skm.activation, skm.submission_receipts
-- Tabel autentikasi/monitoring mengikuti schema existing; inventaris lengkap masih diperlukan.
+- Tabel autentikasi public.admin dan skm.viewer_accounts diverifikasi kolomnya di Neon read-only; monitoring dan tabel lainnya masih perlu inventaris.
 - Tidak melakukan migrasi schema ataupun writes production.
 
 ## Verifikasi awal
-Vite build berhasil 17 Desember 2026 dengan source frontend lama yang diambil dari GitHub dan dependensi root yang sudah terpasang lokal. Vite 7.3.8 menghasilkan bundle route terpisah. Rust belum dikompilasi. Belum ada uji browser visual, autentikasi, data atau benchmark runtime. Jangan merge/deploy production.
+Vite build berhasil 17 Desember 2026 dengan source frontend lama yang diambil dari GitHub dan dependensi root yang sudah terpasang lokal. Vite 7.3.8 menghasilkan bundle route terpisah. Rust unit tests dan WASM release build kini lulus; SQL sintetis historis/modern dan auth lulus. Belum ada uji browser visual, autentikasi, data atau benchmark runtime. Jangan merge/deploy production.
