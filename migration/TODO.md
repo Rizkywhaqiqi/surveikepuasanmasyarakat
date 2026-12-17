@@ -50,3 +50,5 @@ Status 2026-12-17: 14/27 (51,9%). P0 5/6, P1 2/3, P2 3/6, P3 3/4, P4 1/8. CI run
 - Belum ada Worker deployment atau secret injection. Secrets yang diperlukan: PILOT_DATABASE_URL (read-only), PILOT_WRITE_DATABASE_URL (write), PILOT_SESSION_SECRET, PILOT_DATABASE_HOST, PILOT_REPORT_DATABASE_URL, PILOT_MANAGEMENT_DATABASE_URL. Jangan menaruh URI/password di GitHub, source code, atau chat.
 - Endpoint pilot berada di Singapore; untuk Worker yang melakukan beberapa query berurutan, placement dekat database harus ditentukan dan diuji sebelum deploy. Jangan klaim CPU <10ms sebelum benchmark request nyata.
 - Runtime Neon HTTP, auth/write roles, CPU/latency benchmark, E2E parity, audit dependency dan release gates tetap pending.
+
+- Pipeline deployment pilot: workflow now publishes a short-lived (3-day) artifact containing only the Vite dist, Rust/WASM Worker bundle and Wrangler pilot config. Artifact upload is validated by the next CI run; it contains no secrets and does not deploy.
