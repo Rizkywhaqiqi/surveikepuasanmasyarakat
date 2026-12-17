@@ -1,0 +1,19 @@
+{
+  "name": "survei-rust-local-pilot",
+  "main": "build/worker/shim.mjs",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": false,
+  "preview_urls": false,
+  "build": {
+    "command": "worker-build --release"
+  },
+  "assets": {
+    "directory": "../frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*",
+      "/admin/history/export"
+    ]
+  }
+}
