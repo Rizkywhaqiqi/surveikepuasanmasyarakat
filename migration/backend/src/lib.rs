@@ -3,6 +3,7 @@ pub mod scoring;
 pub mod neon;
 pub mod form_config;
 pub mod token;
+pub mod submission;
 
 fn json_status(body: serde_json::Value, status: u16) -> Result<Response> {
     let mut response = Response::from_json(&body)?.with_status(status);
