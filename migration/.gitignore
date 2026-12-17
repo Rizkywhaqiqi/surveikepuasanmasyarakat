@@ -1,0 +1,7 @@
+frontend/dist/
+frontend/node_modules/
+backend/target/
+backend/build/
+backend/.wrangler/
+.env*
+.dev.vars*
