@@ -49,3 +49,28 @@ Run browser smoke after Vite build: `npm ci --prefix migration/browser-tests`, t
 Pinned wasm-bindgen 0.2.130 build shim and Wrangler dry-run passed (334.05 KiB gzipped). Local workerd HTTP runtime unavailable due to environment networking errors. CI adds default-off local Worker smoke with no secrets. Production Neon selected as eventual target; read-only report v0 SQL ran successfully and returned aggregate 5,710 total/valid. No production records were changed, no connection secrets copied, and no live HTTP-driver or production deployments were performed.
 
 Logout: frontend POST melalui fetch dan redirect eksplisit; gagal logout tidak mengklaim sukses. Admin dan viewer smoke menguji logout serta akses langsung setelah sesi berakhir. Asset responses sekarang menyalin immutable headers sebelum menambah Cache-Control. CI runtime sebelumnya mendeteksi bug tersebut; cek ulang pada commit terbaru.
+
+
+## Isolated Neon pilot — 2026-12-17
+
+A separate Neon project has been bootstrapped for migration runtime testing:
+- Project: `skm-rust-pilot` (PostgreSQL 18, Singapore, 0.25 CU).
+- Branch: `main`; database: `dbsurvei`. The database name is intentional: the Rust Neon HTTP endpoint guard currently accepts only the `/dbsurvei` path.
+- Compute host: `ep-mute-waterfall-bi1ltj83.c-5.ap-southeast-1.aws.neon.tech`.
+- The pilot contains schema-only legacy and modern tables plus two clearly synthetic respondent/response rows. It contains no production rows.
+- The report SQL was executed directly against this Neon database and returned the expected two synthetic records and per-unit aggregates. This is a SQL/schema check, not proof that the Worker's Neon HTTP transport is working.
+
+### Worker preview and low-CPU rules
+
+The Wrangler config now names a separate `survei-rust-pilot` Worker and enables only its workers.dev hostname. Every `PILOT_ENABLE_*` feature flag remains `0`; no production route, custom domain, secret, or deployment is changed by this commit. The Worker serves Vite assets through the static asset binding and runs the Rust WASM handler only for API/admin paths. Keep PDF/XLSX generation in the browser, use bounded/paginated SQL, and keep aggregation in PostgreSQL rather than computing over full respondent sets in Worker memory.
+
+Before a preview deployment, add pilot-only secrets in Cloudflare (never commit them):
+- `PILOT_DATABASE_URL` — pilot Neon URI for database `dbsurvei`, SSL required.
+- `PILOT_DATABASE_HOST` — exact host above.
+- `PILOT_SESSION_SECRET` — unique random secret of at least 32 characters.
+- Add separate least-privilege pilot credentials for write, report, management and backup roles before enabling those features. Do not reuse a production credential or the Neon owner role.
+- Bind the configured rate limiters from Wrangler.
+
+The Neon connection string must be copied into the Cloudflare secret manager by an authorized operator; it is not stored in this repository or chat. Deploy only the `survei-rust-pilot` Worker and verify its workers.dev URL. Start with health/static assets; enable config read only after the database secret is configured; enable submission/report/auth/management independently only after their role grants and runtime tests pass. Do not enable all flags at once.
+
+Remaining blockers: Neon HTTP runtime from Worker, separate role credentials, end-to-end submit/login/report tests, full parity against Next.js, security review, and CPU/latency benchmark. Production remains on the existing Next.js Worker until all release gates pass.
