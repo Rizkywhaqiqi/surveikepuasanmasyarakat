@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {bioSchema,defaults,validateBio} from '../lib/biodata.ts';
+import {boundedText,BodyTooLarge} from '../lib/request.ts';
+test('2027 default biodata is publishable',()=>assert.equal(bioSchema.safeParse(defaults).success,true));
+test('invalid education code denied',()=>{const data=structuredClone(defaults);data.find(f=>f.key==='education').options[0].value='9';assert.equal(bioSchema.safeParse(data).success,false)});
+test('valid new survey biodata',()=>assert.equal(validateBio(defaults,{unit:'FARMASI',service_date:'2027-01-01',age:'30',education:'4',occupation:'3'}).unit,'FARMASI'));
+test('invalid age rejected',()=>assert.throws(()=>validateBio(defaults,{unit:'FARMASI',service_date:'2027-01-01',age:'121',education:'4',occupation:'3'})));
+test('bounded body rejects byte length without header',async()=>assert.rejects(boundedText(new Request('https://example.test',{method:'POST',body:'ééé'}),5),BodyTooLarge));
+test('bounded body accepts valid UTF-8',async()=>assert.equal(await boundedText(new Request('https://example.test',{method:'POST',body:'éé'}),4),'éé'));
+test('bounded body denies oversized header',async()=>assert.rejects(boundedText(new Request('https://example.test',{method:'POST',body:'a',headers:{'content-length':'999'}}),5),BodyTooLarge));

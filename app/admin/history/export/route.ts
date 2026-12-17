@@ -1,3 +1,4 @@
+import {permitted} from '@/lib/limit';
 import {identity} from '@/lib/auth';
 import {context,metrics,quality,dec,fmt,monthlyTrendSql} from '@/lib/history';
 export const dynamic='force-dynamic';export const runtime='nodejs';export const maxDuration=60;
@@ -6,23 +7,27 @@ const cell=(x:unknown)=>{let s=String(x??'');if(/^[\s]*[=+@-]/.test(s)||/^[\t\r\
 function download(bytes:Uint8Array|string,type:string,name:string){return new Response(typeof bytes==='string'?bytes:new Uint8Array(bytes).buffer,{headers:{'Content-Type':type,'Content-Disposition':'attachment; filename="'+name+'"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})}
 export async function GET(req:Request){
  const account=await identity();if(!account)return new Response('Unauthorized',{status:401});
+ if(!await permitted(req,'REPORT_LIMITER'))return new Response('Terlalu banyak permintaan',{status:429});
  const p=Object.fromEntries(new URL(req.url).searchParams);const format=p.format||'summary';if(!['summary','raw','pdf','full','xlsx'].includes(format))return new Response('Format tidak valid',{status:400});
- const c=await context(p);if(c.error)return new Response(c.error,{status:400}); const questions=c.qs.filter(q=>q.type!=='text');
+ let c=await context(p);if(c.error)return new Response(c.error,{status:400}); const questions=c.qs.filter(q=>q.type!=='text');
  const rawHeader:Row=['ID responden','Tanggal','Unit','Usia','Jenis kelamin','Pendidikan','Pekerjaan',...questions.map((q,i)=>'Q'+(i+1)+' ['+q.code+']'),'Skor'];
 
  const pageSize=500;
  const part=p.part||'';
+ let snapshot=p.snapshot||'';
+ if(part){if(!/^\d{1,19}$/.test(snapshot)||BigInt(snapshot)>9223372036854775807n)return new Response('Snapshot tidak valid',{status:400});}
+ else{snapshot=String((await c.query('SELECT coalesce(max(response_id),0)::text AS snapshot FROM filtered')).rows[0].snapshot);c=await context({...p,snapshot});}
  if(part==='records'||part==='feedback'){
   if(!['raw','full','xlsx'].includes(format)||part==='feedback'&&format!=='xlsx')return new Response('Format tidak valid',{status:400});
-  const cursor=Number(p.offset||0);if(!Number.isSafeInteger(cursor)||cursor<0||cursor>10000000)return new Response('Offset tidak valid',{status:400});
+  const cursor=p.cursor||'0';if(!/^\d{1,19}$/.test(cursor)||BigInt(cursor)>9223372036854775807n)return new Response('Cursor tidak valid',{status:400});
   const feedbackPart=part==='feedback';
-  const result=await c.query(feedbackPart?"SELECT id,to_char(day,'YYYY-MM-DD') AS date,unit,score,comment FROM scored WHERE nullif(btrim(comment),'') IS NOT NULL ORDER BY day DESC NULLS LAST,response_id DESC LIMIT $8 OFFSET $9":"SELECT id,to_char(day,'YYYY-MM-DD') AS date,unit,age,gender,education,occupation,answers,score FROM scored ORDER BY day NULLS LAST,response_id LIMIT $8 OFFSET $9",[pageSize,cursor]);
+  const result=await c.query(feedbackPart?"SELECT id,response_id::text AS cursor,to_char(day,'YYYY-MM-DD') AS date,unit,score,comment FROM scored WHERE nullif(btrim(comment),'') IS NOT NULL AND response_id>$8::bigint ORDER BY response_id LIMIT $9":"SELECT id,response_id::text AS cursor,to_char(day,'YYYY-MM-DD') AS date,unit,age,gender,education,occupation,answers,score FROM scored WHERE response_id>$8::bigint ORDER BY response_id LIMIT $9",[cursor,pageSize]);
   const rows=result.rows.map(r=>feedbackPart?[r.id,r.date,r.unit,r.score,r.comment]:format==='full'?{id:r.id,date:r.date,unit:r.unit,answers:Object.fromEntries(questions.map(q=>[q.code,r.answers?.[q.code]??null]))}:[r.id,r.date,r.unit,r.age,r.gender,c.labels('education',r.education),c.labels('occupation',r.occupation),...questions.map(q=>typeof r.answers?.[q.code]==='number'?r.answers[q.code]:null),r.score]);
-  return Response.json({rows,next:rows.length===pageSize?cursor+pageSize:null},{headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+  return Response.json({rows,next:rows.length===pageSize?result.rows.at(-1).cursor:null},{headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
  }
 
  const base='laporan-skm-v'+c.version+'-'+(c.start??'semua-periode');
- if(format==='raw')return Response.json({base,rawHeader},{headers:{'Cache-Control':'private, no-store'}});
+ if(format==='raw')return Response.json({base,rawHeader,snapshot},{headers:{'Cache-Control':'private, no-store'}});
  const m=await metrics(c);
  const monthNames=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
  const humanDate=(iso:string)=>{const [y,m,d]=iso.split('-').map(Number);return d+' '+monthNames[m-1]+' '+y};
@@ -55,5 +60,5 @@ export async function GET(req:Request){
  const feedback:Row[]=[];
  const dictionary:Row[]=[['Kolom','Kode','Kelompok','Pertanyaan'],...questions.map((q,i)=>['Q'+(i+1),q.code,q.group,q.text])];
  const monthly=(await c.aggregate(monthlyTrendSql)).rows.map(r=>({label:String(r.label),total:Number(r.total)}));
- return Response.json({format,version:c.version,legacy:c.legacy,unit:c.unit,period,method,category,m,summary,elements,base,questions,rawHeader,records:[],raw:[],demo:demo.map(r=>({kind:String(r.kind),label:c.labels(r.kind,String(r.label)),total:Number(r.total)})),groups,demographics,units,feedback,dictionary,monthly},{headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+ return Response.json({snapshot,format,version:c.version,legacy:c.legacy,unit:c.unit,period,method,category,m,summary,elements,base,questions,rawHeader,records:[],raw:[],demo:demo.map(r=>({kind:String(r.kind),label:c.labels(r.kind,String(r.label)),total:Number(r.total)})),groups,demographics,units,feedback,dictionary,monthly},{headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 }
