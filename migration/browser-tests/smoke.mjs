@@ -1,0 +1,50 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const frontend=fileURLToPath(new URL('../frontend/',import.meta.url));
+const fixture=JSON.parse(await readFile(new URL('../backend/fixtures/legacy-config.json',import.meta.url),'utf8'));
+const modernQuestions=JSON.parse(await readFile(new URL('../../lib/new-questions.json',import.meta.url),'utf8')).map(q=>({...q,type:q.code==='2537226'?'text':['2537227','2537228'].includes(q.code)?'rating10':'rating4'}));
+const url='http://127.0.0.1:4198';
+const server=spawn('npm',['run','preview','--','--host','127.0.0.1','--port','4198','--strictPort'],{cwd:frontend,stdio:'inherit'});
+let browser;
+try {
+ for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break}catch{} await new Promise(r=>setTimeout(r,100));}
+ browser=await chromium.launch({headless:true,...(process.env.SKM_CHROMIUM_EXECUTABLE?{executablePath:process.env.SKM_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']}: {})});
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  const page=await browser.newPage({viewport});const errors=[];page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(e.message));
+  let role='viewer',submitted=false,modern=false;
+  await page.route('**/api/session',r=>role?r.fulfill({json:{role,id:'1'}}):r.fulfill({status:401,json:{error:'Silakan login'}}));
+  await page.route('**/api/survei/config',r=>r.fulfill({json:{...fixture,questions:modern?modernQuestions:fixture.questions,version:modern?1:0,token:'synthetic-token'}}));
+  await page.route('**/api/survei',r=>{const body=r.request().postDataJSON();assert.equal(body.token,'synthetic-token');if(modern){assert.equal(body.biodata.unit,'FARMASI');assert.equal(body.biodata.age,'25');assert.equal(body.answers['2537227'],10);assert.equal(body.answers['2537228'],10);assert.equal(body.answers['2537173'],4);}else{assert.equal(body.answers['1'],4);assert.equal(body.answers['9'],4);}submitted=true;return r.fulfill({status:201,json:{ok:true}})});
+  await page.route('**/api/admin/report?*',r=>{
+   const tab=new URL(r.request().url()).searchParams.get('tab');
+   return r.fulfill({json:{version:0,versions:[0,1],fields:fixture.biodata,total:1,valid:1,comments:1,index:99.9,elements:[{name:'Persyaratan',mean:4,converted:100}],units:[{unit:'FARMASI',total:1,valid:1,index:99.9}],unitOptions:['FARMASI'],trend:[{label:'2026-07',total:1}],demography:[{kind:'age',label:'21–30',total:1}],records:[{response_id:'1',date:'01/07/2026',unit:'FARMASI',age:25,education:'SMA',occupation:'PNS',score:4,comment:tab==='feedback'?'<script>window.injected=true</script>':null}],matched:1,snapshot:'1'}});
+  });
+  await page.goto(url+'/survei');
+  await page.getByRole('heading',{name:'Informasi responden'}).waitFor();
+  for(const [name,value] of [['Unit pelayanan','FARMASI'],['Pendidikan','SMA/SMK/sederajat'],['Pekerjaan','PNS'],['Jenis kelamin','perempuan'],['Domisili','Sukadana']])await page.locator('label').filter({hasText:name}).locator('select').selectOption(value);
+  await page.getByLabel('Tanggal pelayanan').fill('2025-01-01');await page.getByLabel('Usia',{exact:true}).fill('25');await page.getByRole('button',{name:'Selanjutnya'}).click();
+  for(let i=0;i<9;i++){await page.getByRole('button',{name:/Sangat Baik/}).click();await page.getByRole('button',{name:'Selanjutnya'}).click();}
+  await page.getByRole('textbox',{name:'Kritik dan saran'}).fill('Synthetic');await page.getByRole('button',{name:'Kirim survei'}).click();await page.getByRole('heading',{name:'Terima kasih!'}).waitFor();assert(submitted);
+  modern=true;submitted=false;await page.goto(url+'/survei');await page.getByRole('heading',{name:'Informasi responden'}).waitFor();
+  for(const [name,value] of [['Unit pelayanan','FARMASI'],['Pendidikan','4'],['Pekerjaan','1']])await page.locator('label').filter({hasText:name}).locator('select').selectOption(value);
+  await page.getByLabel(/Tanggal pelayanan/).fill('2025-01-01');await page.getByLabel(/Usia/).fill('25');await page.getByRole('button',{name:'Selanjutnya'}).click();
+  for(let i=0;i<modernQuestions.length;i++){
+   const q=modernQuestions[i];if(q.type==='rating4')await page.getByRole('button',{name:/Sangat Baik/}).click();else if(q.type==='rating10')await page.getByRole('button',{name:'10',exact:true}).click();else await page.getByRole('textbox').fill('Synthetic modern');
+   await page.getByRole('button',{name:i===modernQuestions.length-1?'Kirim survei':'Selanjutnya'}).click();
+  }
+  await page.getByRole('heading',{name:'Terima kasih!'}).waitFor();assert(submitted);
+  for(const [path,title] of [['/admin','Dashboard'],['/admin/analytics','Analitik SKM'],['/admin/respondents','Data responden'],['/admin/feedback','Kritik dan saran'],['/admin/history','Riwayat SKM']]){
+   await page.goto(url+path);await page.getByRole('heading',{name:title,exact:true,level:1}).waitFor();await page.getByText('Total responden',{exact:true}).waitFor();
+   assert.equal(await page.getByText('99,90',{exact:true}).first().isVisible(),true);assert.equal(await page.getByRole('link',{name:'Backup Database'}).count(),0);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true,'horizontal overflow '+path);
+  }
+  await page.goto(url+'/admin/feedback');await page.getByText('<script>window.injected=true</script>',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.injected),undefined);
+  await page.goto(url+'/admin/forms');await page.getByText('Akses administrator diperlukan.',{exact:true}).waitFor();
+  role=null;await page.goto(url+'/admin');await page.waitForURL('**/admin/login');
+  assert.deepEqual(errors,[]);await page.close();
+  console.log('PASS mocked API browser UI',viewport.width+'x'+viewport.height);
+ }
+}finally{await browser?.close();server.kill();}

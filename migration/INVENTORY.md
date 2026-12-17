@@ -5,7 +5,7 @@ Baseline: branch migration/react-vite-rust, commit bd61aa32d8e7d0b1b7f9791be671c
 | URL / fitur | Sumber baseline | Status pada pilot React/Rust |
 |---|---|---|
 | / | app/page.tsx, public-nav, globals.css | Vite, aset asli |
-| /survei | survey/page, survey-loader, survey-client, bio-fields, loading/error | Vite, validasi biodata; E2E pending |
+| /survei | survey/page, survey-loader, survey-client, bio-fields, loading/error | Vite, validasi biodata, browser smoke mock historis/modern PASS; runtime E2E pending |
 | /admin/login | login/page.tsx, login.css | Vite, POST login Rust |
 | /admin | admin/page, report, dashboard.css | report API dan React, KPI, grafik |
 | /admin/analytics | analytics/page, report, report-charts | React, demografi dasar dan unsur |
@@ -29,7 +29,7 @@ Baseline: branch migration/react-vite-rust, commit bd61aa32d8e7d0b1b7f9791be671c
 - app/layout, public-nav, admin/sidebar, admin/error/loading, survey/error/loading: layout, navigasi dan fallback.
 - lib/auth (role, sesi, hashing), db (pool), edge-cache (agregat), limit (rate limits), request (body/origin), forms (active version dan validasi), biodata (dynamic fields), history (filter/scoring), report-charts (grafik), backup (SQL dump), logo (export), new-questions.json (konfigurasi modern).
 - public/logo-kayong-utara.webp, survey-hero.svg, survey-mark.svg, _headers; hindari HTML hasil build Next yang menimpa SPA.
-- React pilot mempertahankan nama route dan CSS dashboard; layout belum dibandingkan screenshot; tidak boleh dianggap visual parity.
+- React pilot mempertahankan nama route dan CSS dashboard; browser smoke desktop/mobile tanpa horizontal overflow PASS; layout belum dibandingkan screenshot; tidak boleh dianggap visual parity.
 
 ## Schema dan migrasi
 | Migration | Isi |
@@ -50,4 +50,4 @@ Baseline: branch migration/react-vite-rust, commit bd61aa32d8e7d0b1b7f9791be671c
 - Pilot: migration/backend/Cargo.toml dan Cargo.lock, wrangler.jsonc (worker terpisah, default-off), migration/frontend/vite.config.js dan package lock, migration/sql-tests, migration/check.sh, .github/workflows/skm-migration-check.yml (build only).
 - Deployment: production lama tetap Next/OpenNext; nama Worker pilot berbeda, tanpa domain/routing production. Secret pilot terpisah untuk database read/writer/auth/report dan session; exact host guard. Tidak menyimpan secret di Git.
 - Referensi docs/BACKUP.md, PERFORMANCE_AUDIT.md, PRODUCTION_READINESS.md, VIEWER_ACCESS.md, WORKER_HARDENING.md.
-- Regresi: tests/core.test.mjs dan tests/db.test.mjs baseline; migration/sql-tests dan Rust unit tests pilot. Benchmark CPU, visual dan runtime tetap pending.
+- Regresi: tests/core.test.mjs dan tests/db.test.mjs baseline; migration/sql-tests dan Rust unit tests pilot. Browser smoke mock API PASS; benchmark CPU, visual parity dan runtime tetap pending.

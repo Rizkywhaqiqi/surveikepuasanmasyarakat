@@ -26,3 +26,11 @@ jobs:
           rustup target add wasm32-unknown-unknown
       - name: Run checks without secrets
         run: bash migration/check.sh
+
+      - name: Install browser smoke test dependencies
+        working-directory: migration/browser-tests
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium --only-shell
+      - name: Browser smoke with synthetic API only
+        run: npm test --prefix migration/browser-tests
