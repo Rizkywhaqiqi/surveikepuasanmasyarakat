@@ -15,6 +15,7 @@ try {
  for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
   const page=await browser.newPage({viewport});const errors=[];page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(e.message));
   let role='viewer',submitted=false,modern=false;
+  await page.route('**/api/logout',r=>{assert.equal(r.request().method(),'POST');role=null;return r.fulfill({json:{ok:true}})});
   await page.route('**/api/session',r=>role?r.fulfill({json:{role,id:'1'}}):r.fulfill({status:401,json:{error:'Silakan login'}}));
   await page.route('**/api/survei/config',r=>r.fulfill({json:{...fixture,questions:modern?modernQuestions:fixture.questions,version:modern?1:0,token:'synthetic-token'}}));
   await page.route('**/api/survei',r=>{const body=r.request().postDataJSON();assert.equal(body.token,'synthetic-token');if(modern){assert.equal(body.biodata.unit,'FARMASI');assert.equal(body.biodata.age,'25');assert.equal(body.answers['2537227'],10);assert.equal(body.answers['2537228'],10);assert.equal(body.answers['2537173'],4);}else{assert.equal(body.answers['1'],4);assert.equal(body.answers['9'],4);}submitted=true;return r.fulfill({status:201,json:{ok:true}})});
@@ -43,7 +44,7 @@ try {
   }
   await page.goto(url+'/admin/feedback');await page.getByText('<script>window.injected=true</script>',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.injected),undefined);
   await page.goto(url+'/admin/forms');await page.getByText('Akses administrator diperlukan.',{exact:true}).waitFor();
-  role=null;await page.goto(url+'/admin');await page.waitForURL('**/admin/login');
+  await page.goto(url+'/admin');await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();if(viewport.width<500)await page.getByRole('button',{name:'Buka menu'}).click();await page.getByRole('button',{name:'Keluar',exact:true}).click();await page.waitForURL('**/admin/login');assert.equal(role,null);await page.goto(url+'/admin');await page.waitForURL('**/admin/login');
   assert.deepEqual(errors,[]);await page.close();
   console.log('PASS mocked API browser UI',viewport.width+'x'+viewport.height);
  }

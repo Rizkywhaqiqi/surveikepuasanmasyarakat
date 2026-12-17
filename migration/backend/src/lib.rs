@@ -154,15 +154,17 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             return json_status(serde_json::json!({"error":"Fitur belum tersedia pada pilot."}),503);
         }
         let mut url=req.url()?;url.set_path("/index.html");url.set_query(None);
-        let mut response=env.assets("ASSETS")?.fetch(url.as_str(),None).await?;
-        response.headers_mut().set("Cache-Control","private, no-store")?;
-        return Ok(response)
+        let response=env.assets("ASSETS")?.fetch(url.as_str(),None).await?;
+        let mut headers=Headers::new();for (key,value) in response.headers().entries(){headers.append(&key,&value)?;}
+        headers.set("Cache-Control","private, no-store")?;
+        return Ok(response.with_headers(headers))
     }
     if req.method()==Method::Get && path.trim_end_matches('/')=="/admin/login"{
         let mut url=req.url()?;url.set_path("/index.html");url.set_query(None);
-        let mut response=env.assets("ASSETS")?.fetch(url.as_str(),None).await?;
-        response.headers_mut().set("Cache-Control","no-store")?;
-        return Ok(response)
+        let response=env.assets("ASSETS")?.fetch(url.as_str(),None).await?;
+        let mut headers=Headers::new();for (key,value) in response.headers().entries(){headers.append(&key,&value)?;}
+        headers.set("Cache-Control","no-store")?;
+        return Ok(response.with_headers(headers))
     }
     // No unimplemented backend route exposes private records.
     json_status(serde_json::json!({"error":"Layanan belum tersedia pada lingkungan migrasi."}), 503)

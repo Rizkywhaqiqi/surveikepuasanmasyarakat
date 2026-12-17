@@ -20,4 +20,6 @@ function App() {
   const Page = pathname === '/' ? Home : pathname === '/survei' ? Survey : pathname === '/admin/login' ? Login : ['/admin/forms','/admin/monitoring','/admin/backup'].includes(pathname) ? Management : pathname === '/admin' || pathname.startsWith('/admin/') ? Admin : Unavailable;
   return <Suspense fallback={<main className="survey-wrap"><section className="panel" role="status">Memuat…</section></main>}><Page /></Suspense>;
 }
+// Revalidate protected UI when a browser restores it from the back/forward cache.
+window.addEventListener('pageshow', event => { if (event.persisted && window.location.pathname.startsWith('/admin') && window.location.pathname !== '/admin/login') window.location.reload(); });
 createRoot(document.getElementById('root')).render(<App />);

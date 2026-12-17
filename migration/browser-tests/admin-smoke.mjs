@@ -13,7 +13,7 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.SKM_CHROMIUM_EXECUTABLE?{executablePath:process.env.SKM_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']}: {})});
  const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});page.setDefaultTimeout(15000);const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const state={active:0,versions:[{version:1,total:10}],drafts:[],logs:[],draft:0,questions:fixture.questions,biodata:fixture.biodata};let enabled=false,exists=false;
- await page.route('**/api/session',r=>r.fulfill({json:{role:'admin',id:'1'}}));
+ let signedIn=true;await page.route('**/api/session',r=>signedIn?r.fulfill({json:{role:'admin',id:'1'}}):r.fulfill({status:401,json:{error:'Silakan login'}}));await page.route('**/api/logout',r=>{assert.equal(r.request().method(),'POST');signedIn=false;return r.fulfill({json:{ok:true}})});
  await page.route('**/api/admin/forms*',r=>{if(r.request().method()==='POST'){const body=r.request().postDataJSON();if(body.action==='save'){state.draft=1;state.drafts=[{id:1}];assert.equal(body.questions.length,10);}if(body.action==='publish'){state.draft=0;state.drafts=[];state.versions.push({version:2,total:10})}if(body.action==='activate')state.active=Number(body.version);if(body.action==='schedule')state.logs.push({id:1,version:Number(body.version),effective_at:'2099-01-01T00:00:00+07:00',pending:true});return r.fulfill({json:{ok:true,id:'1'}})}return r.fulfill({json:state})});
  await page.route('**/api/admin/monitoring',r=>{if(r.request().method()==='POST'){const body=r.request().postDataJSON();if(body.action==='save'){assert.equal(body.password,'synthetic-pass-123');exists=true;enabled=true}else enabled=false;return r.fulfill({json:{ok:true,id:'1'}})}return r.fulfill({json:{exists,enabled}})});
  const tables=['public.respondents','public.survey_responses','skm.form_versions','skm.form_drafts','skm.activation','skm.submission_receipts','skm.submissions'].map(name=>({name,count:'0',fingerprint:'d41d8cd98f00b204e9800998ecf8427e'}));
@@ -31,5 +31,5 @@ try{
   if(!(await page.getByRole('button',{name,exact:true}).isVisible()))await page.locator('summary.hist-button').click();
   const pending=page.waitForEvent('download');await page.getByRole('button',{name,exact:true}).click();const download=await pending;assert(download.suggestedFilename().endsWith(ext));const bytes=await readFile(await download.path());assert(bytes.subarray(0,16).toString().includes(sig));console.log('PASS browser download '+ext);
  }
- assert.deepEqual(errors,[]);console.log('PASS admin management, backup and report downloads (mock API)');
+ await page.getByRole('button',{name:'Keluar',exact:true}).click();await page.waitForURL('**/admin/login');assert.equal(signedIn,false);await page.goto(url+'/admin/backup');await page.waitForURL('**/admin/login');assert.deepEqual(errors,[]);console.log('PASS admin logout, management, backup and report downloads (mock API)');
 }finally{await browser?.close();server.kill()}

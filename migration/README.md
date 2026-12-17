@@ -47,3 +47,5 @@ Run browser smoke after Vite build: `npm ci --prefix migration/browser-tests`, t
 
 ### Worker build verification
 Pinned wasm-bindgen 0.2.130 build shim and Wrangler dry-run passed (334.05 KiB gzipped). Local workerd HTTP runtime unavailable due to environment networking errors. CI adds default-off local Worker smoke with no secrets. Production Neon selected as eventual target; read-only report v0 SQL ran successfully and returned aggregate 5,710 total/valid. No production records were changed, no connection secrets copied, and no live HTTP-driver or production deployments were performed.
+
+Logout: frontend POST melalui fetch dan redirect eksplisit; gagal logout tidak mengklaim sukses. Admin dan viewer smoke menguji logout serta akses langsung setelah sesi berakhir. Asset responses sekarang menyalin immutable headers sebelum menambah Cache-Control. CI runtime sebelumnya mendeteksi bug tersebut; cek ulang pada commit terbaru.
