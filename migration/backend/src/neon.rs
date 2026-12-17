@@ -76,6 +76,12 @@ pub async fn check_identity(db:&str,host:&str,i:&crate::session::Identity)->Resu
  Ok(raw["rows"].as_array().is_some_and(|r|r.len()==1))
 }
 
+pub async fn report(db:&str,host:&str,params:&[Value])->Result<Value,DatabaseError>{
+ if params.len()!=10{return Err(DatabaseError::Config)}
+ let raw=query(db,host,include_str!("../sql/report.sql"),params).await?;
+ let row=raw["rows"].as_array().filter(|r|r.len()==1).ok_or(DatabaseError::Response)?;
+ serde_json::from_str(row[0][0].as_str().ok_or(DatabaseError::Response)?).map_err(|_|DatabaseError::Response)
+}
 async fn query(database_url:&str, expected_host:&str, statement:&str, params:&[Value])->Result<Value,DatabaseError> {
     let endpoint = endpoint(database_url, expected_host)?;
     let mut headers = Headers::new();

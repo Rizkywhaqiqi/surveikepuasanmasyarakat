@@ -13,16 +13,19 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": [
       "/api/*",
-      "/admin/history/export"
+      "/admin",
+      "/admin/*"
     ]
   },
   "vars": {
     "PILOT_ENABLE_SURVEY_CONFIG": "0",
     "PILOT_ENABLE_SUBMISSION": "0",
     "PILOT_ENABLE_MODERN": "0",
-    "PILOT_ENABLE_AUTH": "0"
+    "PILOT_ENABLE_AUTH": "0",
+    "PILOT_ENABLE_REPORT": "0"
   },
   "ratelimits": [
+    {"name":"REPORT_LIMITER","namespace_id":"2004","simple":{"limit":60,"period":60}},
     {
       "name": "CONFIG_LIMITER",
       "namespace_id": "2003",

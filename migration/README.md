@@ -29,3 +29,10 @@ CI: .github/workflows/skm-migration-check.yml executes migration/check.sh only o
 - No production database changes or deployment.
 
 See INVENTORY.md and TODO.md for outstanding tasks.
+
+## Report pilot (2026-12-17)
+- GET /api/admin/report is disabled unless both PILOT_ENABLE_AUTH=1 and PILOT_ENABLE_REPORT=1. Requires a verified active session, REPORT_LIMITER, and separate PILOT_REPORT_DATABASE_URL secret for a least-privilege read-only role on the isolated PILOT_DATABASE_HOST. No production credentials.
+- Fixed SQL returns filtered totals, valid-rating means, unit index, demographics without address, trends, and bounded records; no name/contact columns selected. Free-text feedback may contain voluntarily submitted sensitive information; not a guarantee of anonymization. React uses escaped text. Rate limits and auth remain server-side.
+- /admin and /admin/* run Worker first; unauthenticated requests redirect to /admin/login (when auth enabled); viewer requests for unimplemented management endpoints are denied. Unimplemented endpoints remain unavailable; no production feature flags changed.
+- Vite links dashboard, analytics, respondents, feedback, history; original CSS/chart style reused. Export, forms/monitoring/backup, full historical parity (compare, sorting, detailed answers, integrity chart, original dashboard scoring differences), browser E2E and runtime checks remain outstanding.
+- Local checks: 25 Rust unit tests, WASM release build, 20 SQL scenarios (including 4 report scenarios), Vite build PASS. Chromium launcher present but executable absent; no visual verification claim. Report SQL has synthetic test coverage only. Production remains unchanged.

@@ -1,30 +1,53 @@
 # Inventaris migrasi tanpa redesign
 
-## Frontend yang telah dihubungkan ke Vite
-- / — app/page.tsx, CSS dan aset asli
-- /survei — survey-loader, survey-client, bio-fields, validasi biodata asli
-- /admin/login — komponen login dan CSS asli
-- Navigasi URL relatif tetap dipakai; backend pilot login, sesi dan penyimpanan historis/modern diport, default-off; runtime belum diuji.
+Baseline: branch migration/react-vite-rust, commit bd61aa32d8e7d0b1b7f9791be671c7731226189f. Seluruh route dan modul baseline dipetakan; status implementasi bukan bukti parity produksi.
 
-## Halaman yang masih perlu dimigrasikan
-- /admin, /admin/analytics, /admin/respondents, /admin/feedback
-- /admin/history, /admin/forms, /admin/monitoring, /admin/backup
-- app/admin/report.tsx, report-charts.tsx, sidebar.tsx
-- app/admin/history/generate-report.ts dan export-menu.tsx; PDF/XLSX tetap browser-side.
-- Server actions forms/monitoring perlu dirutekan ke Rust dengan pemeriksaan role.
+| URL / fitur | Sumber baseline | Status pada pilot React/Rust |
+|---|---|---|
+| / | app/page.tsx, public-nav, globals.css | Vite, aset asli |
+| /survei | survey/page, survey-loader, survey-client, bio-fields, loading/error | Vite, validasi biodata; E2E pending |
+| /admin/login | login/page.tsx, login.css | Vite, POST login Rust |
+| /admin | admin/page, report, dashboard.css | report API dan React, KPI, grafik |
+| /admin/analytics | analytics/page, report, report-charts | React, demografi dasar dan unsur |
+| /admin/respondents | respondents/page, report | React, data terbatas tanpa nama/kontak, pagination |
+| /admin/feedback | feedback/page, report | React, pencarian masukan |
+| /admin/history | history/page, history.css | React, versi/masa/unit/tab/snapshot; compare, sorting, detail, export dan parity belum |
+| /admin/forms | forms/page, actions, editor, confirm-button | belum; admin-only |
+| /admin/monitoring | monitoring/page, actions | belum; admin-only |
+| /admin/backup | backup/page, backup-client | belum; admin-only |
+| /admin/history/export | history/export/route, export-menu, generate-report | belum; summary/raw/pdf/full/xlsx, cursor/snapshot, unit & demografi |
+| GET /api/survei/config | api/survei/config/route | read config + token, rate limit, default-off |
+| POST /api/survei | api/survei/route | legacy/modern atomic receipt, version & body validation, default-off |
+| POST /api/login | api/login/route | PostgreSQL bcrypt, signed session dan limiter, default-off |
+| POST /api/logout | api/logout/route | same-origin, hapus cookie |
+| POST /api/admin/backup | api/admin/backup/route | belum; admin-only, rate limit |
+| Server actions (forms, monitoring) | app/admin/forms/actions, monitoring/actions | belum; ganti ke endpoint Rust |
+| GET /api/session | pengganti identity dari lib/auth.ts | pilot, cek pencabutan sesi |
+| GET /api/admin/report | pengganti query dari report.tsx dan lib/history.ts | pilot read-only, flag, auth, limiter |
 
-## Kontrak backend yang harus dipertahankan
-- GET /api/survei/config — versi aktif, pertanyaan, biodata, token; rate limiting; no-store.
-- POST /api/survei — same-origin, max 128 KiB, validasi versi/token/biodata/jawaban; receipt idempoten dan insert SQL atomik.
-- POST /api/login — autentikasi, hashing, rate limiter, cookie; jangan ubah format sesi sebelum diuji.
-- /api/logout, POST /api/admin/backup, GET /admin/history/export.
-- Hak admin/viewer harus diperiksa server-side untuk semua endpoint baru, bukan sekadar menyembunyikan navigasi.
+## Modul lintas halaman
+- app/layout, public-nav, admin/sidebar, admin/error/loading, survey/error/loading: layout, navigasi dan fallback.
+- lib/auth (role, sesi, hashing), db (pool), edge-cache (agregat), limit (rate limits), request (body/origin), forms (active version dan validasi), biodata (dynamic fields), history (filter/scoring), report-charts (grafik), backup (SQL dump), logo (export), new-questions.json (konfigurasi modern).
+- public/logo-kayong-utara.webp, survey-hero.svg, survey-mark.svg, _headers; hindari HTML hasil build Next yang menimpa SPA.
+- React pilot mempertahankan nama route dan CSS dashboard; layout belum dibandingkan screenshot; tidak boleh dianggap visual parity.
 
-## Database
-- public.respondents/public.survey_responses (historis)
-- skm.submissions, skm.form_versions, skm.activation, skm.submission_receipts
-- Tabel autentikasi public.admin dan skm.viewer_accounts diverifikasi kolomnya di Neon read-only; monitoring dan tabel lainnya masih perlu inventaris.
-- Tidak melakukan migrasi schema ataupun writes production.
+## Schema dan migrasi
+| Migration | Isi |
+|---|---|
+| 001_skm.sql | skm.submissions dan index tanggal |
+| 002_versions.sql | skm.form_versions, skm.form_drafts, skm.activation, service_unit |
+| 003_reliability.sql | index versi/unit/tanggal, activation, responden; skm.submission_receipts |
+| 004_biodata.sql | field JSONB, biodata jawaban, nullable demografi |
+| 005_viewer_accounts.sql | skm.viewer_accounts, role akses monitoring |
+| 006_viewer_session_version.sql | pencabutan sesi viewer via session_version |
+| 007_pgcrypto_auth.sql | pgcrypto untuk autentikasi bcrypt |
+- Legacy: public.respondents; public.survey_responses (sembilan rating dan komentar); public.admin (akun admin).
+- Sumber schema: database/*.sql, query di lib, inspeksi kolom Neon read-only sebelumnya; belum dump schema lengkap actual production.
+- Dataset tes PGlite sintetis; tidak mengakses atau menyalin data pasien/production.
 
-## Verifikasi awal
-Vite build berhasil 17 Desember 2026 dengan source frontend lama yang diambil dari GitHub dan dependensi root yang sudah terpasang lokal. Vite 7.3.8 menghasilkan bundle route terpisah. Rust unit tests dan WASM release build kini lulus; SQL sintetis historis/modern dan auth lulus. Belum ada uji browser visual, autentikasi, data atau benchmark runtime. Jangan merge/deploy production.
+## Konfigurasi dan operasi
+- Baseline: .env.example DATABASE_URL/SESSION_SECRET, next.config.ts, open-next.config.ts, wrangler.jsonc, postcss.config.mjs, tsconfig.json, package*.json, scripts/stage-public.mjs.
+- Pilot: migration/backend/Cargo.toml dan Cargo.lock, wrangler.jsonc (worker terpisah, default-off), migration/frontend/vite.config.js dan package lock, migration/sql-tests, migration/check.sh, .github/workflows/skm-migration-check.yml (build only).
+- Deployment: production lama tetap Next/OpenNext; nama Worker pilot berbeda, tanpa domain/routing production. Secret pilot terpisah untuk database read/writer/auth/report dan session; exact host guard. Tidak menyimpan secret di Git.
+- Referensi docs/BACKUP.md, PERFORMANCE_AUDIT.md, PRODUCTION_READINESS.md, VIEWER_ACCESS.md, WORKER_HARDENING.md.
+- Regresi: tests/core.test.mjs dan tests/db.test.mjs baseline; migration/sql-tests dan Rust unit tests pilot. Benchmark CPU, visual dan runtime tetap pending.

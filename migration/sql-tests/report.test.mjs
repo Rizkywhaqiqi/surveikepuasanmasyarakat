@@ -1,0 +1,31 @@
+import { PGlite } from '@electric-sql/pglite';
+import { readFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const db=new PGlite();
+const sql=await readFile(new URL('../backend/sql/report.sql',import.meta.url),'utf8');
+const legacy=JSON.parse(await readFile(new URL('../backend/fixtures/legacy-config.json',import.meta.url),'utf8'));
+await db.exec(`
+CREATE SCHEMA skm;
+CREATE TABLE skm.activation(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,version int,effective_at timestamptz);
+CREATE TABLE skm.form_versions(version int PRIMARY KEY,questions jsonb,biodata jsonb);
+CREATE TABLE public.respondents(id bigint PRIMARY KEY,survey_purpose text,survey_date date,age int,gender text,education text,address text,occupation text,name text,email text);
+CREATE TABLE public.survey_responses(id bigint PRIMARY KEY,respondent_id bigint,question1 int,question2 int,question3 int,question4 int,question5 int,question6 int,question7 int,question8 int,question9 int,additional_comments text);
+CREATE TABLE skm.submissions(id bigint PRIMARY KEY,format_version text,service_date date,service_unit text,age int,education int,occupation int,biodata jsonb,answers jsonb,name text,email text);
+INSERT INTO public.respondents VALUES (1,'FARMASI','2026-07-01',23,'P','SMA','PRIVATE ADDRESS','PNS','PRIVATE NAME','PRIVATE EMAIL'),(2,'RAWAT JALAN','2026-07-02',40,'L','S1','PRIVATE ADDRESS','SWASTA','PRIVATE NAME','PRIVATE EMAIL'),(3,'FARMASI','2025-07-01',30,'P','SMA','PRIVATE ADDRESS','PNS','PRIVATE NAME','PRIVATE EMAIL');
+INSERT INTO public.survey_responses VALUES(1,1,4,4,4,4,4,4,4,4,4,'<script>test</script>'),(2,2,4,4,4,4,4,4,4,4,4,NULL),(3,3,2,2,2,2,2,2,2,2,2,NULL),(10,1,99,4,4,4,4,4,4,4,4,'invalid rating');
+INSERT INTO skm.form_versions VALUES(1,'[{"code":"a","group":"A","type":"rating4"},{"code":"b","group":"A","type":"rating4"},{"code":"c","group":"B","type":"rating4"},{"code":"x","group":"Pungutan Liar","type":"rating4"},{"code":"comment","group":"Penutup","type":"text"}]',NULL);
+INSERT INTO skm.submissions VALUES(1,'farmasi-v1','2026-07-01','FARMASI',23,4,1,'{"address":"PRIVATE ADDRESS"}','{"a":4,"b":2,"c":4,"x":1,"comment":"ok"}','PRIVATE NAME','PRIVATE EMAIL'),(2,'skm-v1','2026-07-02','RAWAT JALAN',40,6,2,'{}','{"a":4,"b":2,"c":4,"x":1}','PRIVATE NAME','PRIVATE EMAIL'),(3,'skm-v2','2026-07-01','FARMASI',23,4,1,'{}','{"a":1}','PRIVATE NAME','PRIVATE EMAIL');
+`);
+const run=async({v=0,start='2026-07-01',end='2027-01-01',unit='',tab='overview',q='',offset=0,snapshot=null}={})=>{
+ const rows=(await db.query(sql,[v,JSON.stringify(legacy.questions),JSON.stringify(legacy.biodata),start,end,unit,tab,q,offset,snapshot])).rows;
+ return JSON.parse(rows[0].result);
+};
+const a=await run(); assert.equal(a.total,3);assert.equal(a.valid,2);assert.equal(a.means['1'],4);assert.equal(a.comments,2);assert.equal(a.units.find(u=>u.unit==='FARMASI').valid,1);assert.equal(a.units.find(u=>u.unit==='FARMASI').means['1'],4);assert.equal(a.records[1].response_id,'10');assert(!JSON.stringify(a).includes('PRIVATE'));
+console.log('PASS legacy scoring, ordering, period and no direct PII');
+const b=await run({v:1});assert.equal(b.total,2);assert.deepEqual(b.means,{a:4,b:2,c:4});assert.equal(b.comments,1);assert(!JSON.stringify(b).includes('PRIVATE'));
+console.log('PASS modern version and farmasi alias, integrity exclusion');
+assert.equal((await run({unit:'FARMASI'})).total,2);assert.equal((await run({unit:"' OR 1=1 --"})).total,0);assert.equal((await run({snapshot:'2'})).total,2);
+console.log('PASS unit parameterization and snapshot');
+const c=await run({tab:'feedback',q:'<script>'});assert.equal(c.matched,1);assert.equal(c.records[0].comment,'<script>test</script>');assert.equal((await run({tab:'respondents',offset:15})).records.length,0);assert.equal((await run({tab:'respondents'})).records[0].comment,null);
+console.log('PASS feedback search, bounded pagination and separated records');
+await db.close();

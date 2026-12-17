@@ -4,6 +4,7 @@ import '../../../app/globals.css';
 
 const Home = lazy(() => import('../../../app/page.tsx'));
 const Survey = lazy(() => import('../../../app/survei/survey-loader.tsx'));
+const Admin = lazy(() => import('./admin.jsx'));
 const Login = lazy(() => import('../../../app/admin/login/page.tsx'));
 
 function Unavailable() {
@@ -15,7 +16,7 @@ function Unavailable() {
 }
 function App() {
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
-  const Page = pathname === '/' ? Home : pathname === '/survei' ? Survey : pathname === '/admin/login' ? Login : Unavailable;
+  const Page = pathname === '/' ? Home : pathname === '/survei' ? Survey : pathname === '/admin/login' ? Login : pathname === '/admin' || pathname.startsWith('/admin/') ? Admin : Unavailable;
   return <Suspense fallback={<main className="survey-wrap"><section className="panel" role="status">Memuat…</section></main>}><Page /></Suspense>;
 }
 createRoot(document.getElementById('root')).render(<App />);
