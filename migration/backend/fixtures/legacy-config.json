@@ -1,0 +1,262 @@
+{
+  "questions": [
+    {
+      "code": "1",
+      "text": "Bagaimana kesesuaian persyaratan pelayanan dengan jenis pelayanan?",
+      "group": "Persyaratan",
+      "type": "rating4"
+    },
+    {
+      "code": "2",
+      "text": "Bagaimana kemudahan prosedur pelayanan di unit pelayanan ini?",
+      "group": "Prosedur",
+      "type": "rating4"
+    },
+    {
+      "code": "3",
+      "text": "Bagaimana kecepatan waktu petugas dalam memberikan pelayanan?",
+      "group": "Waktu",
+      "type": "rating4"
+    },
+    {
+      "code": "4",
+      "text": "Bagaimana kewajaran biaya pelayanan yang dikenakan kepada Anda?",
+      "group": "Biaya",
+      "type": "rating4"
+    },
+    {
+      "code": "5",
+      "text": "Bagaimana kesesuaian produk pelayanan antara yang tercantum dalam standar pelayanan dengan hasil yang diberikan?",
+      "group": "Produk",
+      "type": "rating4"
+    },
+    {
+      "code": "6",
+      "text": "Bagaimana kompetensi/kemampuan petugas dalam pelayanan?",
+      "group": "Kompetensi",
+      "type": "rating4"
+    },
+    {
+      "code": "7",
+      "text": "Bagaimana perilaku petugas dalam pelayanan terkait kesopanan dan keramahan?",
+      "group": "Perilaku",
+      "type": "rating4"
+    },
+    {
+      "code": "8",
+      "text": "Bagaimana kualitas fasilitas pendukung pelayanan?",
+      "group": "Sarana dan Prasarana",
+      "type": "rating4"
+    },
+    {
+      "code": "9",
+      "text": "Bagaimana penanganan pengaduan pengguna layanan?",
+      "group": "Pengaduan",
+      "type": "rating4"
+    },
+    {
+      "code": "comment",
+      "text": "Kritik dan saran",
+      "group": "Penutup",
+      "type": "text"
+    }
+  ],
+  "biodata": [
+    {
+      "key": "unit",
+      "label": "Unit pelayanan",
+      "type": "select",
+      "required": true,
+      "visible": true,
+      "options": [
+        {
+          "value": "RANAP BEDAH ANAK",
+          "label": "RANAP BEDAH ANAK"
+        },
+        {
+          "value": "RANAP PENYAKIT DALAM",
+          "label": "RANAP PENYAKIT DALAM"
+        },
+        {
+          "value": "NIFAS",
+          "label": "NIFAS"
+        },
+        {
+          "value": "VK",
+          "label": "VK"
+        },
+        {
+          "value": "RADIOLOGI",
+          "label": "RADIOLOGI"
+        },
+        {
+          "value": "RAWAT JALAN",
+          "label": "RAWAT JALAN"
+        },
+        {
+          "value": "FARMASI",
+          "label": "FARMASI"
+        }
+      ]
+    },
+    {
+      "key": "service_date",
+      "label": "Tanggal pelayanan",
+      "type": "date",
+      "required": true,
+      "visible": true,
+      "options": []
+    },
+    {
+      "key": "age",
+      "label": "Usia",
+      "type": "number",
+      "required": true,
+      "visible": true,
+      "options": []
+    },
+    {
+      "key": "name",
+      "label": "Nama",
+      "type": "text",
+      "required": false,
+      "visible": true,
+      "options": []
+    },
+    {
+      "key": "email",
+      "label": "Email",
+      "type": "email",
+      "required": false,
+      "visible": true,
+      "options": []
+    },
+    {
+      "key": "phone",
+      "label": "Telepon",
+      "type": "tel",
+      "required": false,
+      "visible": true,
+      "options": []
+    },
+    {
+      "key": "education",
+      "label": "Pendidikan",
+      "type": "select",
+      "required": true,
+      "visible": true,
+      "options": [
+        {
+          "value": "1",
+          "label": "Tidak Sekolah"
+        },
+        {
+          "value": "2",
+          "label": "SD/Sederajat"
+        },
+        {
+          "value": "3",
+          "label": "SMP/Sederajat"
+        },
+        {
+          "value": "4",
+          "label": "SMA/Sederajat"
+        },
+        {
+          "value": "5",
+          "label": "D1/D2/D3"
+        },
+        {
+          "value": "6",
+          "label": "D4/S1"
+        },
+        {
+          "value": "7",
+          "label": "S2"
+        },
+        {
+          "value": "8",
+          "label": "S3"
+        }
+      ]
+    },
+    {
+      "key": "occupation",
+      "label": "Pekerjaan",
+      "type": "select",
+      "required": true,
+      "visible": true,
+      "options": [
+        {
+          "value": "1",
+          "label": "ASN (PNS/PPPK)"
+        },
+        {
+          "value": "2",
+          "label": "TNI/POLRI"
+        },
+        {
+          "value": "3",
+          "label": "SWASTA"
+        },
+        {
+          "value": "4",
+          "label": "WIRASWASTA"
+        },
+        {
+          "value": "5",
+          "label": "Ibu Rumah Tangga"
+        },
+        {
+          "value": "6",
+          "label": "Pelajar/Mahasiswa"
+        },
+        {
+          "value": "7",
+          "label": "Petani/Nelayan"
+        },
+        {
+          "value": "8",
+          "label": "Pekerja Lepas/Freelance"
+        },
+        {
+          "value": "9",
+          "label": "Pensiunan"
+        },
+        {
+          "value": "10",
+          "label": "Tidak Bekerja"
+        },
+        {
+          "value": "11",
+          "label": "Lain-lain"
+        }
+      ]
+    },
+    {
+      "key": "disability",
+      "label": "Disabilitas (opsional)",
+      "type": "multiselect",
+      "required": false,
+      "visible": true,
+      "options": [
+        {
+          "value": "1",
+          "label": "Fisik"
+        },
+        {
+          "value": "2",
+          "label": "Intelektual"
+        },
+        {
+          "value": "3",
+          "label": "Mental"
+        },
+        {
+          "value": "4",
+          "label": "Sensorik"
+        }
+      ]
+    }
+  ]
+}
