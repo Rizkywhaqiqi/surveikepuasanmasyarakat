@@ -97,22 +97,22 @@ pub(crate) async fn locked_query(database_url:&str,expected_host:&str,lock:&str,
     result["results"].as_array().filter(|r|r.len()==2).map(|r|r[1].clone()).ok_or(DatabaseError::Response)
 }
 async fn transport(database_url:&str, expected_host:&str, payload:Value,batch:bool)->Result<Value,DatabaseError> {
-    let endpoint = endpoint(database_url, expected_host)?;
+    let endpoint = endpoint(database_url, expected_host).map_err(|err| { worker::console_error!("SKM Neon endpoint validation failed"); err })?;
     let mut headers = Headers::new();
     for (key,value) in [
         ("Content-Type", "application/json"),
         ("Neon-Connection-String", database_url),
         ("Neon-Raw-Text-Output", "true"),
         ("Neon-Array-Mode", "true"),
-    ] { headers.set(key, value).map_err(|_| DatabaseError::Config)?; }
+    ] { headers.set(key, value).map_err(|_| { worker::console_error!("SKM Neon header construction failed: {}",key); DatabaseError::Config })?; }
     if batch{headers.set("Neon-Batch-Isolation-Level","ReadCommitted").map_err(|_|DatabaseError::Config)?;}
     let body=payload.to_string();
     let mut init = RequestInit::new();
     init.with_method(Method::Post).with_headers(headers)
         .with_redirect(RequestRedirect::Error).with_body(Some(JsValue::from_str(&body)));
-    let request = Request::new_with_init(&endpoint, &init).map_err(|_| DatabaseError::Config)?;
+    let request = Request::new_with_init(&endpoint, &init).map_err(|_| { worker::console_error!("SKM Neon Request construction failed"); DatabaseError::Config })?;
     let mut response = Fetch::Request(request).send().await.map_err(|_| DatabaseError::Transport)?;
-    if response.status_code()!=200 { return Err(DatabaseError::Response); }
+    if response.status_code()!=200 { worker::console_error!("SKM Neon HTTP status {}",response.status_code()); return Err(DatabaseError::Response); }
     response.json().await.map_err(|_| DatabaseError::Response)
 }
 
