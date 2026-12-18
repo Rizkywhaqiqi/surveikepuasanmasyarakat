@@ -14,7 +14,10 @@ import { initSync, fetch } from './index.js';
 import leanModule from './lean_bg.wasm';
 import {initSync as initLean, config_query, render_config} from './lean.js';
 let fullReady = false;
-let leanReady = false;
+// Eagerly initialize only the 122 KB Rust config core at isolate startup.
+// The full administrative runtime is still lazy.
+initLean({module:leanModule});
+const configBody = JSON.stringify({query:config_query(),params:[]});
 const headers = {'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
 const unavailable = () => Response.json({error:'Kuesioner belum dapat dimuat. Coba lagi.'},{status:503,headers});
 async function config(request, env) {
@@ -25,8 +28,7 @@ async function config(request, env) {
     const u = new URL(connection);
     const host = u.hostname;
     if (!['postgres:','postgresql:'].includes(u.protocol) || host !== env.PILOT_DATABASE_HOST || !host.startsWith('ep-') || !host.endsWith('.neon.tech') || u.pathname !== '/dbsurvei' || !u.username || !u.password || (u.port && u.port !== '5432') || u.hash || !u.searchParams.getAll('sslmode').some(v=>v==='require'||v==='verify-full')) return unavailable();
-    if (!leanReady) { initLean({module:leanModule}); leanReady = true; }
-    const response = await globalThis.fetch('https://api.'+host.slice(host.indexOf('.')+1)+'/sql', {method:'POST',redirect:'error',headers:{'Content-Type':'application/json','Neon-Connection-String':connection,'Neon-Raw-Text-Output':'true','Neon-Array-Mode':'true'},body:JSON.stringify({query:config_query(),params:[]})});
+    const response = await globalThis.fetch('https://api.'+host.slice(host.indexOf('.')+1)+'/sql', {method:'POST',redirect:'error',headers:{'Content-Type':'application/json','Neon-Connection-String':connection,'Neon-Raw-Text-Output':'true','Neon-Array-Mode':'true'},body:configBody});
     if (response.status!==200) return unavailable();
     const body = render_config(await response.text(),env.PILOT_SESSION_SECRET,env.PILOT_ENABLE_MODERN==='1',crypto.randomUUID(),BigInt(Math.floor(Date.now()/1000)));
     return new Response(body,{headers:{...headers,'Content-Type':'application/json'}});

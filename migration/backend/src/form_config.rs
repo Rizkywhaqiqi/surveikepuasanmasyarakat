@@ -24,12 +24,12 @@ pub fn decode_config(response: &Value) -> Option<(u32, Value, Value)> {
     let row = rows[0].as_array()?;
     if row.len() != 3 { return None; }
     let version: u32 = row[0].as_str()?.parse().ok()?;
-    let legacy: Value = serde_json::from_str(LEGACY).ok()?;
     if version == 0 {
+        let legacy: Value = serde_json::from_str(LEGACY).ok()?;
         return Some((0,legacy["questions"].clone(),legacy["biodata"].clone()));
     }
     let questions: Value = serde_json::from_str(row[1].as_str()?).ok()?;
-    let biodata: Value = if row[2].is_null() { legacy["biodata"].clone() }
+    let biodata: Value = if row[2].is_null() { serde_json::from_str::<Value>(LEGACY).ok()?["biodata"].clone() }
         else { serde_json::from_str(row[2].as_str()?).ok()? };
     // Validate modern field definitions before exposing the config.
     // Do not silently substitute the old survey or publish an unchecked form.
