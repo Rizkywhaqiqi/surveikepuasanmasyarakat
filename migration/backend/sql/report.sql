@@ -77,7 +77,19 @@ SELECT jsonb_build_object(
  'units',coalesce((SELECT jsonb_agg(t ORDER BY t.unit) FROM (SELECT unit,count(*) AS total,count(*) FILTER(WHERE score IS NOT NULL) AS valid,(SELECT coalesce(jsonb_object_agg(code,mean),'{}'::jsonb) FROM unit_stats us WHERE us.unit=s.unit) AS means FROM scored s GROUP BY unit) t),'[]'::jsonb),
  'unitOptions',coalesce((SELECT jsonb_agg(unit ORDER BY unit) FROM (SELECT DISTINCT unit FROM source) u),'[]'::jsonb),
  'trend',coalesce((SELECT jsonb_agg(t ORDER BY label) FROM (SELECT to_char(date_trunc('month',day),'YYYY-MM') label,count(*) total FROM scored WHERE day IS NOT NULL GROUP BY 1 ORDER BY 1 DESC LIMIT 12) t),'[]'::jsonb),
- 'demography',coalesce((SELECT jsonb_agg(t ORDER BY kind,label) FROM (SELECT v.kind,v.label,count(*) total FROM scored CROSS JOIN LATERAL (VALUES ('gender',gender),('education',education),('occupation',occupation),('address',address),('unit',unit),('age',CASE WHEN age IS NULL OR age<0 OR age>120 THEN 'Tidak valid / kosong' WHEN age<=20 THEN '≤20' WHEN age<=30 THEN '21–30' WHEN age<=40 THEN '31–40' WHEN age<=50 THEN '41–50' WHEN age<=60 THEN '51–60' ELSE '>60' END)) v(kind,label) GROUP BY 1,2) t),'[]'::jsonb),
+ 'demography',coalesce((SELECT jsonb_agg(t ORDER BY kind,label) FROM (SELECT v.kind,v.label,count(*) total FROM scored CROSS JOIN LATERAL (VALUES ('gender',gender),('education',education),('occupation',occupation),('address',address),('unit',unit),('age',CASE WHEN age IS NULL OR age<0 OR age>120 THEN 'Tidak valid / kosong' WHEN age<=20 THEN '≤20' WHEN age<=30 THEN '21–30' WHEN age<=40 THEN '31–40' WHEN age<=50 THEN '41–50' WHEN age<=60 THEN '51–60' ELSE '>60' END)) v(kind,label) GROUP BY 1,2 UNION ALL
+ SELECT field->>'key' AS kind,coalesce(selected.value,'Tidak diisi') AS label,count(*) AS total
+ FROM scored s CROSS JOIN settings cfg
+ CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(cfg.fields)='array' THEN cfg.fields ELSE '[]'::jsonb END) field
+ LEFT JOIN LATERAL (
+   SELECT DISTINCT v.value
+   FROM jsonb_array_elements_text(CASE jsonb_typeof(s.profile->(field->>'key'))
+     WHEN 'array' THEN s.profile->(field->>'key') WHEN 'string' THEN jsonb_build_array(s.profile->(field->>'key')) ELSE '[]'::jsonb END) v(value)
+   WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(field->'options')='array' THEN field->'options' ELSE '[]'::jsonb END) opt WHERE opt->>'value'=v.value)
+ ) selected ON true
+ WHERE cfg.version>0 AND field->>'visible'='true' AND field->>'type' IN ('select','radio','multiselect')
+ AND field->>'key' NOT IN ('unit','age','gender','address','education','occupation','name','email','phone','service_date','nik','no_rm','medical_record_number')
+ GROUP BY 1,2) t),'[]'::jsonb),
   'integrity',coalesce((SELECT jsonb_object_agg(code,mean) FROM (SELECT e.key code,avg((e.value #>> '{}')::numeric)::float mean FROM filtered CROSS JOIN LATERAL jsonb_each(answers) e WHERE jsonb_typeof(e.value)='number' AND e.key IN(SELECT q->>'code' FROM settings CROSS JOIN LATERAL jsonb_array_elements(questions) q WHERE q->>'type'='rating10' OR q->>'group' IN ('Diskriminasi Layanan','Kecurangan Pelayanan','Penerimaan Di Luar Ketentuan','Pungutan Liar','Percaloan')) GROUP BY e.key) i),'{}'::jsonb),
  'records',coalesce((SELECT jsonb_agg(i) FROM items i),'[]'::jsonb),'matched',(SELECT count(*) FROM searched),
  'snapshot',coalesce((SELECT max(response_id)::text FROM filtered),'0')
