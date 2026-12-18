@@ -7,15 +7,10 @@ pub mod token;
 pub mod submission;
 pub mod legacy_submission;
 pub mod modern_submission;
-#[cfg(not(feature = "public-only"))]
 pub mod session;
-#[cfg(not(feature = "public-only"))]
 pub mod auth;
-#[cfg(not(feature = "public-only"))]
 pub mod report;
-#[cfg(not(feature = "public-only"))]
 pub mod management;
-#[cfg(not(feature = "public-only"))]
 pub mod export;
 
 fn json_status(body: serde_json::Value, status: u16) -> Result<Response> {
@@ -35,12 +30,17 @@ async fn config(req: &Request, env: &Env) -> Result<Response> {
     let expected_host=env.var("PILOT_DATABASE_HOST").map_err(|err| { worker::console_error!("SKM config host unavailable"); err })?.to_string();
     let secret=env.secret("PILOT_SESSION_SECRET").map_err(|err| { worker::console_error!("SKM config signing secret unavailable"); err })?.to_string();
     let raw=neon::read_active_config(&connection,&expected_host).await.map_err(|kind| { worker::console_error!("SKM config database stage: {:?}", kind); Error::RustError("Database config unavailable".into()) })?;
-    let (version,questions,biodata)=form_config::decode_config(&raw).ok_or_else(|| { worker::console_error!("SKM config decode: invalid form shape"); Error::RustError("Invalid form config".into()) })?;
+    let (version,prefix)=form_config::public_config_prefix(&raw).ok_or_else(|| { worker::console_error!("SKM config decode: invalid form shape"); Error::RustError("Invalid form config".into()) })?;
     // Modern form and submission use independent default-off pilot flags.
     if version!=0 && !modern_enabled(env) { return json_status(serde_json::json!({"error":"Versi modern belum tersedia pada pilot."}),503); }
     let token=token::sign_form(&secret, version, &uuid::Uuid::new_v4().to_string(), Date::now().as_millis()/1000)
         .ok_or_else(|| Error::RustError("Invalid pilot secret".into()))?;
-    json_status(form_config::response_body(version,questions,biodata,token),200)
+    let body=form_config::public_config_body(prefix,&token).ok_or_else(||Error::RustError("Invalid config serialization".into()))?;
+    let mut response=Response::ok(body)?;
+    response.headers_mut().set("Content-Type","application/json")?;
+    response.headers_mut().set("Cache-Control","private, no-store")?;
+    response.headers_mut().set("X-Content-Type-Options","nosniff")?;
+    Ok(response)
 }
 
 async fn submit(mut req:Request, env:&Env)->Result<Response>{
@@ -128,7 +128,6 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Err(_)=>json_status(serde_json::json!({"error":"Survei belum tersimpan. Silakan coba lagi."}),500)
         };
     }
-    #[cfg(not(feature = "public-only"))]
     if env.var("PILOT_ENABLE_AUTH").map(|v|v.to_string()=="1").unwrap_or(false){
         if req.method()==Method::Post && path=="/api/login" { return auth::login(req,&env).await.or_else(|_|json_status(serde_json::json!({"error":"Layanan autentikasi belum siap."}),503)); }
         if env.var("PILOT_ENABLE_MANAGEMENT").map(|v|v.to_string()=="1").unwrap_or(false) && matches!(path.as_str(),"/api/admin/forms"|"/api/admin/monitoring"|"/api/admin/backup") {
@@ -143,7 +142,6 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         };
         if let Some(result)=result{return result.or_else(|_|json_status(serde_json::json!({"error":"Layanan autentikasi belum siap."}),503))}
     }
-    #[cfg(not(feature = "public-only"))]
     if req.method()==Method::Get && (path=="/admin" || path.starts_with("/admin/")) && path.trim_end_matches('/')!="/admin/login" {
         if !env.var("PILOT_ENABLE_AUTH").map(|v|v.to_string()=="1").unwrap_or(false) {
             return json_status(serde_json::json!({"error":"Autentikasi pilot belum aktif."}),503);
