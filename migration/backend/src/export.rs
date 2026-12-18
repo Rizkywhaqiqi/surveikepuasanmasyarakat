@@ -31,7 +31,10 @@ fn period_title(p:&[Value],url:&Url)->String{
  "year"|"tahunan"=>format!("Tahun {year}"),
  "month"|"bulanan"=>format!("Bulan {} Tahun {year}",months[month-1]),
  "q1"|"q2"|"q3"|"q4"|"triwulan1"|"triwulan2"|"triwulan3"|"triwulan4"=>format!("Triwulan {} Tahun {year}",["I","II","III","IV"][(month-1)/3]),
- "custom"=>format!("Periode {} sampai {}",pairs.get("start").map(String::as_str).unwrap_or(start),pairs.get("end").map(String::as_str).unwrap_or(end)),
+ "custom"=>{
+  let human=|iso:&str|->String{let mut a=iso.split('-');let y=a.next().unwrap_or("");let m=a.next().and_then(|s|s.parse::<usize>().ok()).filter(|m|(1..=12).contains(m));let d=a.next().and_then(|s|s.parse::<u32>().ok());match(m,d){(Some(m),Some(d))=>format!("{d} {} {y}",months[m-1]),_=>iso.to_owned()}};
+  format!("Periode {} sampai {}",human(pairs.get("start").map(String::as_str).unwrap_or(start)),human(pairs.get("end").map(String::as_str).unwrap_or(end)))
+ },
  _=>format!("Semester {} Tahun {year}",if month<=6{"I"}else{"II"})
  }
 }
