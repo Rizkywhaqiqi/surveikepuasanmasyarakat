@@ -40,7 +40,7 @@ async fn query(db:&str,host:&str,sql:&str,p:&[Value])->Result<Value>{neon::query
 pub async fn handle(req:Request,env:&Env,path:&str)->Result<Response>{
  let Some(i)=auth::identity(&req,env).await?else{return fail(401,"Silakan login.")};
  if i.role!=Role::Admin{return fail(403,"Akses khusus administrator.")}
- let limiter=env.get_binding::<RateLimiter>("REPORT_LIMITER")?;let key=req.headers().get("cf-connecting-ip")?.unwrap_or_else(||"unknown".into());
+ let limiter=env.get_binding::<RateLimiter>(if path=="/api/admin/backup"{"BACKUP_LIMITER"}else{"REPORT_LIMITER"})?;let key=req.headers().get("cf-connecting-ip")?.unwrap_or_else(||"unknown".into());
  if !limiter.limit(key).await?.success{return fail(429,"Terlalu banyak permintaan.")}
  let host=env.var("PILOT_DATABASE_HOST")?.to_string();
  let legacy:Value=serde_json::from_str(LEGACY).map_err(|_|Error::RustError("Missing form defaults".into()))?;
