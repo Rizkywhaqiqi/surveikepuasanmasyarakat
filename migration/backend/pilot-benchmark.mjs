@@ -20,6 +20,10 @@ function evaluate(report, telemetry) {
   assert(report.requests.every(r=>r.status===200 && r.ok===true), 'HTTP or payload checks failed');
   assert(new Set(report.requests.map(r=>r.id)).size===report.requests.length,'duplicate request IDs');
   assert(Array.isArray(telemetry.samples), 'missing CPU samples');
+  assert(['floor-ms','exact-ms'].includes(telemetry.precision), 'declare CPU timing precision');
+  const allowance = telemetry.precision === 'floor-ms' ? 1 : 0;
+  // Workers Logs floor CPU milliseconds. Use a conservative upper bound.
+  const limit = {p95:5-allowance,p99:6-allowance,max:7-allowance};
   const unique = new Map();
   for (const s of telemetry.samples) {
     assert(typeof s.id === 'string' && !unique.has(s.id), 'missing or duplicate CPU sample ID');
@@ -34,7 +38,7 @@ function evaluate(report, telemetry) {
     const cpu=calls.map(r=>{const s=unique.get(r.id);assert(s && s.path===path,'missing or mismatched CPU sample');return s.cpuMs;});
     summaries[path]={latencyMs:stats(calls.map(r=>r.latencyMs)),cpuMs:stats(cpu)};
   }
-  return {runId:report.runId,scope:'pilot read-only health and config only',routes:summaries,pass:Object.values(summaries).every(s=>s.cpuMs.p95<=5 && s.cpuMs.p99<=6 && s.cpuMs.max<=7)};
+  return {runId:report.runId,scope:'pilot read-only health and config only',precision:telemetry.precision,loggedLimitsMs:limit,routes:summaries,pass:Object.values(summaries).every(s=>s.cpuMs.p95<=limit.p95 && s.cpuMs.p99<=limit.p99 && s.cpuMs.max<=limit.max)};
 }
 async function collect(output) {
   const runId=randomUUID(); const startedAt=new Date().toISOString(); const requests=[];
@@ -48,7 +52,7 @@ async function collect(output) {
         const body=await res.json().catch(()=>null);
         // Never print or persist the form token, response body or credentials.
         const ok=path==='/api/health' ? body?.ok===true && body?.productionReady===false && body?.surveyConfigEnabled===true : Number.isInteger(body?.version) && body.version>=0 && Array.isArray(body.questions) && body.questions.length>0 && Array.isArray(body.biodata) && typeof body.token==='string' && body.token.length>0 && !body.error;
-        return {id,path,status:res.status,ok,latencyMs:Math.round((performance.now()-start)*100)/100};
+        return {id,path,status:res.status,rayId:res.headers.get('cf-ray'),ok,latencyMs:Math.round((performance.now()-start)*100)/100};
       } catch {return {id,path,status:0,ok:false,latencyMs:Math.round((performance.now()-start)*100)/100};}
     })); requests.push(...batch);
   }
@@ -60,8 +64,8 @@ async function collect(output) {
 function selfTest(){
   const requests=routes.flatMap(path=>Array.from({length:rounds*concurrency},(_,i)=>({id:`${path}-${i}`,path,status:200,ok:true,latencyMs:30})));
   const report={origin:PILOT,runId:'test',requests};
-  const telemetry={origin:PILOT,runId:'test',samples:requests.map(r=>({id:r.id,path:r.path,cpuMs:4}))};
-  assert(evaluate(report,telemetry).pass); telemetry.samples[0].cpuMs=7.01; assert(!evaluate(report,telemetry).pass);
+  const telemetry={origin:PILOT,runId:'test',precision:'exact-ms',samples:requests.map(r=>({id:r.id,path:r.path,cpuMs:4}))};
+  assert(evaluate(report,telemetry).pass); telemetry.samples[0].cpuMs=7.01; assert(!evaluate(report,telemetry).pass); telemetry.samples[0].cpuMs=6; assert(evaluate(report,telemetry).pass); telemetry.precision='floor-ms'; assert(!evaluate(report,telemetry).pass);
   telemetry.samples.pop(); assert.throws(()=>evaluate(report,telemetry));
   assert.throws(()=>evaluate({...report,origin:'https://survei.rsudsmj1.workers.dev'},telemetry));
   console.log('PASS CPU gate: threshold, missing sample and production isolation');
