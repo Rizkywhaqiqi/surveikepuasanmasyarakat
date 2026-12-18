@@ -26,20 +26,53 @@
     "PILOT_ENABLE_MANAGEMENT": "0"
   },
   "ratelimits": [
-    {"name":"REPORT_LIMITER","namespace_id":"2004","simple":{"limit":60,"period":60}},
-    {"name":"CONFIG_LIMITER","namespace_id":"2003","simple":{"limit":120,"period":60}},
-    {"name":"SURVEY_LIMITER","namespace_id":"2002","simple":{"limit":120,"period":60}},
-    {"name":"LOGIN_LIMITER","namespace_id":"2001","simple":{"limit":10,"period":60}}
+    {
+      "name": "REPORT_LIMITER",
+      "namespace_id": "2004",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    },
+    {
+      "name": "CONFIG_LIMITER",
+      "namespace_id": "2003",
+      "simple": {
+        "limit": 120,
+        "period": 60
+      }
+    },
+    {
+      "name": "SURVEY_LIMITER",
+      "namespace_id": "2002",
+      "simple": {
+        "limit": 120,
+        "period": 60
+      }
+    },
+    {
+      "name": "LOGIN_LIMITER",
+      "namespace_id": "2001",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    }
   ],
   "observability": {
     "enabled": true,
     "logs": {
       "enabled": true,
-      "head_sampling_rate": 0.1
+      "head_sampling_rate": 1,
+      "invocation_logs": true
     },
     "traces": {
       "enabled": true,
       "head_sampling_rate": 0.01
-    }
+    },
+    "head_sampling_rate": 1
+  },
+  "placement": {
+    "region": "aws:ap-southeast-1"
   }
 }
