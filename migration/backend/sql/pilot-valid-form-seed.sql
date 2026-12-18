@@ -19,7 +19,7 @@ WITH config AS (
   SELECT (SELECT coalesce(max(version),0)+1 FROM skm.form_versions), questions, biodata
   FROM config RETURNING version
 )
-INSERT INTO skm.activation(id,version,effective_at,actor)
-SELECT (SELECT coalesce(max(id),0)+1 FROM skm.activation), version, now(), 'pilot-v2-synthetic-audit'
+INSERT INTO skm.activation(version,effective_at,actor)
+SELECT version, now(), 'pilot-v2-synthetic-audit'
 FROM inserted RETURNING version;
 COMMIT;
