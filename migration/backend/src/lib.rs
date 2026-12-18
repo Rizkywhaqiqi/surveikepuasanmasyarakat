@@ -21,14 +21,14 @@ fn json_status(body: serde_json::Value, status: u16) -> Result<Response> {
 }
 
 async fn config(req: &Request, env: &Env) -> Result<Response> {
-    let rate = env.get_binding::<RateLimiter>("CONFIG_LIMITER")?;
+    let rate = env.get_binding::<RateLimiter>("CONFIG_LIMITER").map_err(|err| { worker::console_error!("SKM config rate binding unavailable"); err })?;
     let key = req.headers().get("cf-connecting-ip")?.unwrap_or_else(|| "unknown".to_string());
-    if !rate.limit(key).await?.success {
+    if !rate.limit(key).await.map_err(|err| { worker::console_error!("SKM config rate operation unavailable"); err })?.success {
         return json_status(serde_json::json!({"error":"Terlalu banyak permintaan. Coba lagi sebentar."}),429);
     }
-    let connection=env.secret("PILOT_DATABASE_URL")?.to_string();
-    let expected_host=env.var("PILOT_DATABASE_HOST")?.to_string();
-    let secret=env.secret("PILOT_SESSION_SECRET")?.to_string();
+    let connection=env.secret("PILOT_DATABASE_URL").map_err(|err| { worker::console_error!("SKM config database secret unavailable"); err })?.to_string();
+    let expected_host=env.var("PILOT_DATABASE_HOST").map_err(|err| { worker::console_error!("SKM config host unavailable"); err })?.to_string();
+    let secret=env.secret("PILOT_SESSION_SECRET").map_err(|err| { worker::console_error!("SKM config signing secret unavailable"); err })?.to_string();
     let raw=neon::read_active_config(&connection,&expected_host).await.map_err(|kind| { worker::console_error!("SKM config database stage: {:?}", kind); Error::RustError("Database config unavailable".into()) })?;
     let (version,questions,biodata)=form_config::decode_config(&raw).ok_or_else(|| { worker::console_error!("SKM config decode: invalid form shape"); Error::RustError("Invalid form config".into()) })?;
     // Modern form and submission use independent default-off pilot flags.
