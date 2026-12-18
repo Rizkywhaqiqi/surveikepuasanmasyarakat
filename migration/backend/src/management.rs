@@ -97,7 +97,7 @@ pub async fn handle(req:Request,env:&Env,path:&str)->Result<Response>{
  _=>return fail(400,"Permintaan tidak valid.")
  };
  let raw=if sql==ACTIVATE||sql==PUBLISH{
- let lock=if sql==ACTIVATE{include_str!("../sql/admin-activation-lock.sql")}else{"LOCK TABLE skm.form_versions IN EXCLUSIVE MODE"};
+ let lock=if sql==ACTIVATE{include_str!("../sql/admin-activation-lock.sql")}else{"SELECT pg_advisory_xact_lock(20261218, 1)"};
  neon::locked_query(&db,&host,lock,sql,&params).await.map_err(|_|Error::RustError("Database transaction unavailable".into()))?
  }else{query(&db,&host,sql,&params).await?};
  match result_id(&raw){Some(id)=>json_status(json!({"ok":true,"id":id}),200),None=>fail(409,"Data berubah atau tidak ditemukan. Muat ulang halaman.")}
