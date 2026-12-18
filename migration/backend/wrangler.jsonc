@@ -82,5 +82,8 @@
   },
   "placement": {
     "region": "aws:ap-southeast-1"
-  }
+  },
+  "compatibility_flags": [
+    "fetch_redirect_error"
+  ]
 }
