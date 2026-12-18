@@ -16,7 +16,8 @@ try {
   const page=await browser.newPage({viewport});const errors=[];page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(e.message));
   let role='viewer',submitted=false,modern=false;
   await page.route('**/api/logout',r=>{assert.equal(r.request().method(),'POST');role=null;return r.fulfill({json:{ok:true}})});
-  await page.route('**/api/session',r=>role?r.fulfill({json:{role,id:'1'}}):r.fulfill({status:401,json:{error:'Silakan login'}}));
+  let holdSession=null;
+  await page.route('**/api/session',async r=>{if(holdSession)await holdSession;return role?r.fulfill({json:{role,id:'1'}}):r.fulfill({status:401,json:{error:'Silakan login'}})});
   await page.route('**/api/survei/config',r=>r.fulfill({json:{...fixture,questions:modern?modernQuestions:fixture.questions,version:modern?1:0,token:'synthetic-token'}}));
   await page.route('**/api/survei',r=>{const body=r.request().postDataJSON();assert.equal(body.token,'synthetic-token');if(modern){assert.equal(body.biodata.unit,'FARMASI');assert.equal(body.biodata.age,'25');assert.equal(body.answers['2537227'],10);assert.equal(body.answers['2537228'],10);assert.equal(body.answers['2537173'],4);}else{assert.equal(body.answers['1'],4);assert.equal(body.answers['9'],4);}submitted=true;return r.fulfill({status:201,json:{ok:true}})});
   await page.route('**/api/admin/report?*',r=>{
@@ -37,6 +38,18 @@ try {
    await page.getByRole('button',{name:i===modernQuestions.length-1?'Kirim survei':'Selanjutnya'}).click();
   }
   await page.getByRole('heading',{name:'Terima kasih!'}).waitFor();assert(submitted);
+  // A pending session check remains silent and does not render protected content.
+  for(const [route,heading] of [['/admin','Dashboard'],['/admin/forms','Manajemen kuesioner']]){
+    let release;holdSession=new Promise(resolve=>{release=resolve});
+    await page.goto(url+route,{waitUntil:'domcontentloaded'});
+    try {
+      await page.locator('main[aria-busy="true"]').waitFor();
+      assert.equal(await page.getByText('Memeriksa sesi…',{exact:true}).count(),0);
+      assert.equal(await page.getByRole('heading',{name:heading,exact:true,level:1}).count(),0);
+    } finally {release();holdSession=null;}
+    if(route==='/admin')await page.getByRole('heading',{name:heading,exact:true,level:1}).waitFor();
+    else await page.getByText('Akses administrator diperlukan.',{exact:true}).waitFor();
+  }
   for(const [path,title] of [['/admin','Dashboard'],['/admin/analytics','Analitik SKM'],['/admin/respondents','Data responden'],['/admin/feedback','Kritik dan saran'],['/admin/history','Riwayat SKM']]){
    await page.goto(url+path);await page.getByRole('heading',{name:title,exact:true,level:1}).waitFor();await page.getByText('Total responden',{exact:true}).waitFor();
    assert.equal(await page.getByText('99,90',{exact:true}).first().isVisible(),true);assert.equal(await page.getByRole('link',{name:'Backup Database'}).count(),0);

@@ -38,7 +38,7 @@ export default function Admin(){
    if(qs.get('compare')==='1'&&tab==='overview'){const range=previousRange();if(range){const prev=new URLSearchParams({...Object.fromEntries(p),...range,period:'custom',version:String(result.version),tab:'analytics'});prev.delete('snapshot');prev.delete('page');const rr=await fetch('/api/admin/report?'+prev,opts);if(rr.ok)setPrevious(await rr.json())}}
   }catch(e){if(e.name!=='AbortError')setError(e.message||'Koneksi terputus.')}
  }load();return ()=>abort.abort()},[]);
- if(!role)return <main className="survey-wrap"><section className="panel" role={error?'alert':'status'}>{error||'Memeriksa sesi…'}{error&&<p><a href="/admin/login">Kembali ke login</a></p>}</section></main>;
+ if(!role)return error?<main className="survey-wrap"><section className="panel" role="alert">{error}<p><a href="/admin/login">Kembali ke login</a></p></section></main>:<main className="survey-wrap" aria-busy="true" aria-label="Memuat halaman"/>;
  const title=titles[path]||'Pengelolaan SKM';
  const label=(kind,value)=>data?.fields?.find(f=>f.key===kind)?.options?.find(o=>String(o.value)===String(value))?.label||value||'—';
  const pages=Math.max(1,Math.ceil((data?.matched||0)/15));
