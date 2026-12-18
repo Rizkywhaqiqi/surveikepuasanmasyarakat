@@ -29,8 +29,8 @@ async fn config(req: &Request, env: &Env) -> Result<Response> {
     let connection=env.secret("PILOT_DATABASE_URL")?.to_string();
     let expected_host=env.var("PILOT_DATABASE_HOST")?.to_string();
     let secret=env.secret("PILOT_SESSION_SECRET")?.to_string();
-    let raw=neon::read_active_config(&connection,&expected_host).await.map_err(|_| Error::RustError("Database config unavailable".into()))?;
-    let (version,questions,biodata)=form_config::decode_config(&raw).ok_or_else(|| Error::RustError("Invalid form config".into()))?;
+    let raw=neon::read_active_config(&connection,&expected_host).await.map_err(|kind| { worker::console_error!("SKM config database stage: {:?}", kind); Error::RustError("Database config unavailable".into()) })?;
+    let (version,questions,biodata)=form_config::decode_config(&raw).ok_or_else(|| { worker::console_error!("SKM config decode: invalid form shape"); Error::RustError("Invalid form config".into()) })?;
     // Modern form and submission use independent default-off pilot flags.
     if version!=0 && !modern_enabled(env) { return json_status(serde_json::json!({"error":"Versi modern belum tersedia pada pilot."}),503); }
     let token=token::sign_form(&secret, version, &uuid::Uuid::new_v4().to_string(), Date::now().as_millis()/1000)
