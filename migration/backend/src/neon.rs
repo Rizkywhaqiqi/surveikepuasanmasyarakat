@@ -63,10 +63,12 @@ async fn write_result(database_url:&str,expected_host:&str,sql:&str,params:&[Val
     row[0].as_str().map(str::to_owned).ok_or(DatabaseError::Response)
 }
 
+#[cfg(not(feature = "public-only"))]
 pub async fn login(db:&str,host:&str,u:&str,p:&str)->Result<Option<crate::session::Identity>,DatabaseError>{
  let raw=query(db,host,include_str!("../sql/login.sql"),&[json!(u),json!(p)]).await?;
  Ok(crate::auth::decode_login(&raw))
 }
+#[cfg(not(feature = "public-only"))]
 pub async fn check_identity(db:&str,host:&str,i:&crate::session::Identity)->Result<bool,DatabaseError>{
  let (sql,param)=match i.role{
   crate::session::Role::Admin=>(include_str!("../sql/session-admin.sql"),json!(i.av)),
@@ -76,6 +78,7 @@ pub async fn check_identity(db:&str,host:&str,i:&crate::session::Identity)->Resu
  Ok(raw["rows"].as_array().is_some_and(|r|r.len()==1))
 }
 
+#[cfg(not(feature = "public-only"))]
 pub async fn report(db:&str,host:&str,params:&[Value])->Result<Value,DatabaseError>{
  if params.len()!=12{return Err(DatabaseError::Config)}
  let raw=query(db,host,include_str!("../sql/report.sql"),params).await?;
