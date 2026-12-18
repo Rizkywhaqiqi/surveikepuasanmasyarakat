@@ -46,10 +46,26 @@ class RateLimiter {
   constructor(binding) { this.#native = binding; }
   limit(options) { return this.#native.limit(options); }
 }
+const pageSecurity = {
+  'X-Content-Type-Options':'nosniff',
+  'X-Frame-Options':'DENY',
+  'Referrer-Policy':'no-referrer',
+  'Permissions-Policy':'camera=(), microphone=(), geolocation=()',
+  'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+};
+function securePage(response) {
+  if (!response.headers.get('Content-Type')?.toLowerCase().includes('text/html')) return response;
+  const h = new Headers(response.headers);
+  for (const [name,value] of Object.entries(pageSecurity)) h.set(name,value);
+  return new Response(response.body,{status:response.status,statusText:response.statusText,headers:h});
+}
 const names = ['CONFIG_LIMITER','SURVEY_LIMITER','LOGIN_LIMITER','REPORT_LIMITER','BACKUP_LIMITER'];
 export default {
   fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
+    const isAdmin = path==='/admin' || path.startsWith('/admin/');
+    const isApi = path==='/api' || path.startsWith('/api/');
+    if (!isAdmin && !isApi && ['GET','HEAD'].includes(request.method)) return env.ASSETS.fetch(request).then(securePage);
     if (request.method==='GET' && path==='/api/health') {
       const enabled=env.PILOT_ENABLE_SURVEY_CONFIG==='1';
       return Response.json({ok:true,service:'skm-pilot',surveyConfigEnabled:enabled,submissionEnabled:enabled&&env.PILOT_ENABLE_SUBMISSION==='1',modernEnabled:enabled&&env.PILOT_ENABLE_MODERN==='1',databaseReady:false,productionReady:false},{headers});
@@ -63,7 +79,8 @@ export default {
         Object.defineProperty(adapted, name, { value: new RateLimiter(binding) });
       }
     }
-    return fetch(request, adapted, ctx);
+    const result = fetch(request, adapted, ctx);
+    return isAdmin ? Promise.resolve(result).then(securePage) : result;
   }
 };
 SHIM
