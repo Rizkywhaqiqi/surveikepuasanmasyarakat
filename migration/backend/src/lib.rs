@@ -1,18 +1,27 @@
+#[cfg(not(feature = "lean-config"))]
 use worker::*;
+#[cfg(not(feature = "lean-config"))]
 use futures_util::StreamExt;
 pub mod scoring;
+#[cfg(not(feature = "lean-config"))]
 pub mod neon;
 pub mod form_config;
 pub mod token;
 pub mod submission;
 pub mod legacy_submission;
 pub mod modern_submission;
+#[cfg(not(feature = "lean-config"))]
 pub mod session;
+#[cfg(not(feature = "lean-config"))]
 pub mod auth;
+#[cfg(not(feature = "lean-config"))]
 pub mod report;
+#[cfg(not(feature = "lean-config"))]
 pub mod management;
+#[cfg(not(feature = "lean-config"))]
 pub mod export;
 
+#[cfg(not(feature = "lean-config"))]
 fn json_status(body: serde_json::Value, status: u16) -> Result<Response> {
     let mut response = Response::from_json(&body)?.with_status(status);
     response.headers_mut().set("Cache-Control", "private, no-store")?;
@@ -20,6 +29,7 @@ fn json_status(body: serde_json::Value, status: u16) -> Result<Response> {
     Ok(response)
 }
 
+#[cfg(not(feature = "lean-config"))]
 async fn config(req: &Request, env: &Env) -> Result<Response> {
     let rate = env.get_binding::<RateLimiter>("CONFIG_LIMITER").map_err(|err| { worker::console_error!("SKM config rate binding unavailable"); err })?;
     let key = req.headers().get("cf-connecting-ip")?.unwrap_or_else(|| "unknown".to_string());
@@ -38,6 +48,7 @@ async fn config(req: &Request, env: &Env) -> Result<Response> {
     json_status(form_config::response_body(version,questions,biodata,token),200)
 }
 
+#[cfg(not(feature = "lean-config"))]
 async fn submit(mut req:Request, env:&Env)->Result<Response>{
     let origin=req.url()?.origin().ascii_serialization();
     if req.headers().get("origin")?.as_deref()!=Some(origin.as_str()){
@@ -98,8 +109,10 @@ async fn submit(mut req:Request, env:&Env)->Result<Response>{
     }
 }
 
+#[cfg(not(feature = "lean-config"))]
 fn modern_enabled(env:&Env)->bool{env.var("PILOT_ENABLE_MODERN").map(|v|v.to_string()=="1").unwrap_or(false)}
 
+#[cfg(not(feature = "lean-config"))]
 #[event(fetch)]
 pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     let path = req.path();
@@ -169,3 +182,6 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     // No unimplemented backend route exposes private records.
     json_status(serde_json::json!({"error":"Layanan belum tersedia pada lingkungan migrasi."}), 503)
 }
+
+#[cfg(feature = "lean-config")]
+mod lean_config;

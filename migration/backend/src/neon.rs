@@ -23,16 +23,7 @@ pub fn endpoint(database_url: &str, expected_host: &str) -> Result<String, Datab
 }
 
 // Fixed SQL; returns only public form config, not respondent/admin records.
-pub const ACTIVE_CONFIG_SQL: &str = r#"
-WITH active AS (
-  SELECT coalesce((SELECT version FROM skm.activation
-    WHERE effective_at <= now() ORDER BY effective_at DESC, id DESC LIMIT 1), 0) AS version
-)
-SELECT a.version::text, f.questions::text, f.biodata::text
-FROM active a LEFT JOIN skm.form_versions f ON f.version = a.version
-WHERE (f.questions IS NULL OR octet_length(f.questions::text) <= 200000)
-  AND (f.biodata IS NULL OR octet_length(f.biodata::text) <= 2000000)
-"#;
+pub const ACTIVE_CONFIG_SQL: &str = include_str!("../sql/public-active-config.sql");
 
 pub async fn read_active_config(database_url: &str, expected_host: &str) -> Result<Value, DatabaseError> {
     query(database_url, expected_host, ACTIVE_CONFIG_SQL, &[]).await
