@@ -16,3 +16,12 @@ uuid = { version = "1", features = ["v4", "js"] }
 
 [build-dependencies]
 syn = { version = "2", features = ["full"] }
+
+# Smaller WASM module reduces cold-start compilation and isolates' memory pressure.
+# Preserve arithmetic/validation checks and do not reduce authentication work.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"
