@@ -30,17 +30,12 @@ async fn config(req: &Request, env: &Env) -> Result<Response> {
     let expected_host=env.var("PILOT_DATABASE_HOST").map_err(|err| { worker::console_error!("SKM config host unavailable"); err })?.to_string();
     let secret=env.secret("PILOT_SESSION_SECRET").map_err(|err| { worker::console_error!("SKM config signing secret unavailable"); err })?.to_string();
     let raw=neon::read_active_config(&connection,&expected_host).await.map_err(|kind| { worker::console_error!("SKM config database stage: {:?}", kind); Error::RustError("Database config unavailable".into()) })?;
-    let (version,prefix)=form_config::public_config_prefix(&raw).ok_or_else(|| { worker::console_error!("SKM config decode: invalid form shape"); Error::RustError("Invalid form config".into()) })?;
+    let (version,questions,biodata)=form_config::decode_config(&raw).ok_or_else(|| { worker::console_error!("SKM config decode: invalid form shape"); Error::RustError("Invalid form config".into()) })?;
     // Modern form and submission use independent default-off pilot flags.
     if version!=0 && !modern_enabled(env) { return json_status(serde_json::json!({"error":"Versi modern belum tersedia pada pilot."}),503); }
     let token=token::sign_form(&secret, version, &uuid::Uuid::new_v4().to_string(), Date::now().as_millis()/1000)
         .ok_or_else(|| Error::RustError("Invalid pilot secret".into()))?;
-    let body=form_config::public_config_body(prefix,&token).ok_or_else(||Error::RustError("Invalid config serialization".into()))?;
-    let mut response=Response::ok(body)?;
-    response.headers_mut().set("Content-Type","application/json")?;
-    response.headers_mut().set("Cache-Control","private, no-store")?;
-    response.headers_mut().set("X-Content-Type-Options","nosniff")?;
-    Ok(response)
+    json_status(form_config::response_body(version,questions,biodata,token),200)
 }
 
 async fn submit(mut req:Request, env:&Env)->Result<Response>{
