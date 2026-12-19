@@ -127,3 +127,42 @@ body:not(:has(.skm-admin)) .survey-kiosk .scale .choice.selected{background:#126
 .survey-kiosk .survey-biodata-grid fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
 @media(max-width:650px){.survey-kiosk .survey-biodata-grid{gap:12px 10px}.survey-kiosk .survey-biodata-grid>label{font-size:13px;gap:6px}.survey-kiosk .survey-biodata-grid :is(input:not([type=checkbox]):not([type=radio]),select){padding:10px 8px;min-width:0;width:100%;font-size:16px}.survey-kiosk .survey-biodata-grid input[type=date]{padding-inline:5px}.survey-kiosk .survey-biodata-grid fieldset{padding:8px;gap:4px 8px}.survey-kiosk .survey-biodata-grid .check{font-size:13px;gap:6px}}
 @media(max-width:359px){.survey-kiosk .survey-biodata-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Survey motion — scoped to respondent screens, never delays interaction or navigation. */
+.survey-kiosk .step{animation:skm-step-in 220ms cubic-bezier(.2,.8,.2,1) both}
+.survey-kiosk .survey-biodata-grid>:is(label,fieldset),
+.survey-kiosk :is(.choices,.scale)>.choice{
+ animation:skm-field-in 200ms ease-out backwards;
+ animation-delay:var(--skm-motion-delay,0ms);
+}
+.survey-kiosk :is(.survey-biodata-grid,.choices,.scale)>:nth-child(2n){--skm-motion-delay:24ms}
+.survey-kiosk :is(.survey-biodata-grid,.choices,.scale)>:nth-child(n+3){--skm-motion-delay:48ms}
+.survey-kiosk :is(.survey-biodata-grid,.choices,.scale)>:nth-child(n+5){--skm-motion-delay:72ms}
+.survey-kiosk .choice,
+.survey-kiosk .actions button,
+.survey-kiosk .thanks .primary{transition:transform 150ms ease,background-color 150ms ease,border-color 150ms ease,box-shadow 150ms ease}
+.survey-kiosk .choice.selected{transform:translateY(-2px)}
+.survey-kiosk .choice.selected svg{animation:skm-answer-confirm 240ms ease-out}
+.survey-kiosk :is(.choice,.actions button,.thanks .primary):active:not(:disabled){transform:scale(.975)}
+@media(hover:hover) and (pointer:fine){
+ .survey-kiosk .choice:hover:not(:disabled):not(.selected){transform:translateY(-2px)}
+}
+.survey-kiosk :is(input:not([type=checkbox]):not([type=radio]),select,textarea){
+ transition:border-color 150ms ease,box-shadow 150ms ease,background-color 150ms ease;
+}
+.survey-kiosk :is(input:not([type=checkbox]):not([type=radio]),select,textarea):focus{
+ border-color:#12665d;box-shadow:0 0 0 3px #12665d20;background:#fff;
+}
+.survey-kiosk .check{transition:background-color 150ms ease;border-radius:8px}
+.survey-kiosk .check:has(input:checked){background:#e1f2eb}
+.survey-kiosk .track div{transition:width 260ms cubic-bezier(.2,.8,.2,1)}
+.survey-kiosk .thanks{animation:skm-step-in 240ms ease-out both}
+.survey-kiosk .thanks>svg{animation:skm-answer-confirm 340ms cubic-bezier(.2,.8,.2,1)}
+.survey-kiosk .survey-error{animation:skm-field-in 180ms ease-out both}
+@keyframes skm-step-in{from{opacity:.65;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes skm-field-in{from{opacity:.72;translate:0 5px}to{opacity:1;translate:0 0}}
+@keyframes skm-answer-confirm{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+@media(prefers-reduced-motion:reduce){
+ .survey-kiosk .choice.selected,.survey-kiosk .choice:hover:not(:disabled):not(.selected),
+ .survey-kiosk :is(.choice,.actions button,.thanks .primary):active:not(:disabled){transform:none}
+}
