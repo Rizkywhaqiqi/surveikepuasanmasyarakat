@@ -66,3 +66,103 @@ body:has(.skm-admin){background:#f0f7f5}
 .skm-unit-legend strong {font-variant-numeric:tabular-nums;white-space:nowrap}
 .skm-report-actions {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
 @media(max-width:700px){.skm-report-actions {justify-content:flex-start}}
+
+
+/* V2 production workspace: softer surfaces, clear visual hierarchy and resilient mobile layouts. */
+body:has(.skm-admin){background:#f3f7f6}
+.skm-admin{--ink:#163e3a;--green:#12665d;--muted:#526b64;--line:#d9e6e1;--paper:#fff;--hard:0 3px 14px #153d3b09;gap:22px;padding:22px;grid-template-columns:244px minmax(0,1fr)}
+.skm-admin .skm-sidebar,.skm-admin .skm-top,.skm-admin .skm-panel,.skm-admin .skm-card{border:1px solid #dbe7e2;box-shadow:var(--hard);border-radius:16px}
+.skm-admin .skm-sidebar{top:22px;padding:16px 12px;min-height:calc(100dvh - 44px);max-height:calc(100dvh - 44px)}
+.skm-admin .skm-brand{border-bottom:1px solid var(--line);padding-bottom:15px}
+.skm-admin .skm-sidebar nav a{border:1px solid transparent;border-radius:10px;font-size:14px;min-height:44px}
+.skm-admin .skm-sidebar nav a.skm-active{background:#12665d;color:#fff;border-color:transparent;box-shadow:none}
+.skm-admin .skm-sidebar nav a:hover:not(.skm-active){background:#eaf4ee;border-color:transparent}
+.skm-admin .skm-nav-group>small{letter-spacing:.065em;font-size:11px;color:#647a73}
+.skm-admin .skm-public-link,.skm-admin .skm-logout{border:1px solid #d2e2da;box-shadow:none;min-height:44px}
+.skm-admin .skm-logout{background:#fff;color:#526b64}
+.skm-admin .skm-top{min-height:54px;padding:11px 18px;margin-bottom:18px}
+.skm-admin .skm-pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #d1e8de;background:#e8f5ee;color:#235a48;border-radius:100px;white-space:nowrap}
+.skm-admin .skm-heading{padding:0;gap:14px;margin-bottom:2px}
+.skm-admin .skm-heading h1{font-size:clamp(28px,3vw,38px);letter-spacing:-1px;line-height:1.15;margin:2px 0 7px}
+.skm-admin .skm-heading p{font-size:14px;line-height:1.5}
+.skm-admin .skm-panel{padding:22px}
+.skm-admin .skm-panel h2{font-size:18px;line-height:1.35}
+.skm-admin .skm-panel p{font-size:14px;line-height:1.55}
+.skm-admin .primary,.skm-admin .secondary,.skm-admin .skm-action{border:1px solid #c8ddd4;box-shadow:none;border-radius:10px;min-height:44px;font-size:14px}
+.skm-admin .primary,.skm-admin .skm-action{border-color:#12665d}
+.skm-admin .secondary:hover{background:#edf6f0}
+.skm-admin button:active,.skm-admin a.skm-action:active{transform:translateY(1px)}
+.skm-admin input:not([type=checkbox]):not([type=radio]),.skm-admin select,.skm-admin textarea{border:1px solid #bdcfc6;background:#fbfdfc;border-radius:10px;font-size:14px}
+.skm-admin label{font-size:13px}
+.skm-admin [hidden]{display:none!important}
+.skm-admin input[type=checkbox],.skm-admin input[type=radio]{accent-color:#12665d;min-width:17px;min-height:17px}
+.skm-admin .skm-filter-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.skm-admin .skm-filter-head h2{display:flex;align-items:center;gap:9px}
+.skm-admin .skm-filter-head h2 svg{color:var(--green)}
+.skm-admin .skm-reset{color:#12665d;text-decoration:underline;text-underline-offset:3px;padding:8px 0;flex-shrink:0;font-size:13px;font-weight:700}
+.skm-admin .skm-filter-fields{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:16px 0}
+.skm-admin .skm-filter-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px}
+.skm-admin .skm-filter-actions .check{margin:0 auto 0 0;font-weight:500}
+.skm-admin .skm-kpis .skm-card{background:#fff;color:var(--ink);min-height:138px;padding:18px}
+.skm-admin .skm-kpis .skm-card.skm-featured{background:#12665d;color:#fff;border-color:#12665d}
+.skm-admin .skm-kpis .skm-card.skm-featured small{color:#d5eee5}
+.skm-admin .skm-kpis .skm-card-icon{display:grid;place-items:center;color:#12665d;background:#e5f3eb;border:none;border-radius:10px;width:36px;height:36px}
+.skm-admin .skm-kpis .skm-card:nth-child(4) .skm-card-icon{background:#fff2da;color:#885c16}
+.skm-admin .skm-kpis .skm-card strong{font-size:clamp(28px,3vw,42px);letter-spacing:-1px}
+.skm-admin .skm-kpis .skm-card-top{align-items:center;font-size:13px;line-height:1.3}
+.skm-admin .skm-kpis .skm-card small{color:#526b64}
+.skm-admin .skm-report-tabs{display:flex;flex-wrap:wrap;gap:8px;padding:9px}
+.skm-admin .skm-report-tabs .secondary{border:1px solid transparent;box-shadow:none;min-height:44px;font-size:13px}
+.skm-admin .skm-report-tabs .secondary[aria-current=page]{color:#fff;background:#12665d;border-color:#12665d}
+.skm-admin .skm-table-scroll{overflow-x:auto;max-width:100%;margin:14px 0 0;border:1px solid #e0e9e4;border-radius:11px;scrollbar-width:thin}
+.skm-admin .skm-table-scroll table{width:100%;text-align:left;min-width:540px;font-size:13px}
+.skm-admin .skm-table-scroll th{background:#eaf4ef;color:#214e43;font-size:12px;padding:12px;border-bottom:1px solid #d6e4dc;white-space:nowrap}
+.skm-admin .skm-table-scroll td{padding:13px 12px;border-bottom:1px solid #edf1ef;line-height:1.5}
+.skm-admin .skm-table-scroll tbody tr:nth-child(even){background:#f8fbf9}
+.skm-admin .skm-table-scroll tbody tr:last-child td{border-bottom:none}
+.skm-admin .skm-table-scroll th[aria-sort]{background:#d6ebe1}
+.skm-admin .skm-sort{display:inline-flex;align-items:center;gap:6px;min-height:28px}
+.skm-admin .skm-search{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
+.skm-admin .skm-search label{flex:1 1 250px}
+.skm-admin .skm-pagination{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;color:#526b64}
+.skm-admin .skm-pagination>div{display:flex;gap:8px;flex-wrap:wrap}
+.skm-admin .skm-empty-state{padding:18px;margin-top:12px;background:#f5f8f7;border:1px dashed #cdded5;border-radius:10px;text-align:center}
+.skm-admin .skm-mini-track{border:0;background:#eaf1ed;border-radius:8px;height:8px}
+.skm-admin .skm-mini-track i,.skm-admin .skm-metric:nth-child(3n+2) i,.skm-admin .skm-metric:nth-child(3n+3) i{background:#268571;border-radius:8px}
+.skm-admin .skm-month-chart li{grid-template-rows:auto 132px auto;font-size:12px}
+.skm-admin .skm-unit-legend li{font-size:13px;line-height:1.45}
+.skm-admin .skm-list-row{font-size:14px;gap:12px;flex-wrap:wrap}
+.skm-admin .skm-version-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.skm-admin .skm-version-cards .skm-card{background:#fff}
+.skm-admin .skm-version-status{align-self:flex-start;border-radius:20px;background:#edf2f0;color:#526b64;padding:5px 10px;font-size:12px;font-weight:700}
+.skm-admin .skm-version-status.is-active{background:#e1f3e8;color:#14583a}
+.skm-admin .skm-editor-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.skm-admin .skm-editor-actions{justify-content:flex-end}
+.skm-admin [role=alert].skm-panel{border-color:#e8b7ae;background:#fff5f3;color:#8e2d23}
+@media(max-width:1150px){.skm-admin{grid-template-columns:210px minmax(0,1fr);gap:16px;padding:16px}.skm-admin .skm-filter-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){
+ .skm-admin{display:block;padding:12px}
+ .skm-admin .skm-sidebar{position:sticky;top:0;z-index:10;min-height:0;max-height:80dvh;overflow:auto;padding:10px;margin-bottom:12px;background:#fff}
+ .skm-admin .skm-menu-button{border:1px solid #c7ded2;border-radius:10px}
+ .skm-admin .skm-navigation.is-open{max-height:calc(80dvh - 76px);overflow-y:auto}
+ .skm-admin .skm-top{margin-bottom:12px}
+ .skm-admin .skm-main{gap:14px}
+ .skm-admin .skm-panel{padding:16px}
+ .skm-admin .skm-heading h1{font-size:29px}
+ .skm-admin .skm-heading p{font-size:13px}
+ .skm-admin .skm-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .skm-admin .skm-kpis .skm-card{min-height:132px;padding:13px;gap:8px}
+ .skm-admin .skm-kpis .skm-card-top{font-size:12px}
+ .skm-admin .skm-kpis .skm-card-icon{width:29px;height:29px}
+ .skm-admin .skm-kpis .skm-card strong{font-size:30px}
+ .skm-admin .skm-filter-head p{font-size:12px}
+ .skm-admin .skm-filter-fields{gap:12px}
+ .skm-admin .skm-filter-actions .primary{width:100%}
+ .skm-admin .skm-search label{flex-basis:100%}
+ .skm-admin .skm-search .primary{flex:1}
+ .skm-admin .skm-report-tabs{padding:8px}
+ .skm-admin .skm-report-tabs .secondary{padding:8px 10px}
+}
+@media(max-width:370px){.skm-admin .skm-filter-fields{grid-template-columns:1fr}.skm-admin .skm-kpis{grid-template-columns:1fr}.skm-admin .skm-heading h1{font-size:26px}}
+
+.skm-admin .skm-filter-error{color:#942e24;background:#fff3ee;padding:10px;border-radius:8px;margin:0 0 12px}

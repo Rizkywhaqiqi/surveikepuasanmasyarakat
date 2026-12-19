@@ -26,10 +26,14 @@ try {
    return r.fulfill({json:{version:0,versions:[0,1],fields:fixture.biodata,total:1,valid:1,comments:1,index:99.9,elements:[{name:'Persyaratan',mean:4,converted:100}],units:[{unit:'FARMASI',total:1,valid:1,index:99.9}],unitOptions:['FARMASI'],trend:[{label:'2026-07',total:1}],demography:[{kind:'age',label:'21–30',total:1}],records:[{response_id:'1',date:'01/07/2026',unit:'FARMASI',age:25,education:'SMA',occupation:'PNS',score:4,comment:tab==='feedback'?'<script>window.injected=true</script>':null}],matched:1,snapshot:'1'}});
   });
   await page.route('**/api/admin/monitoring',async r=>{if(holdData)await holdData;return r.fulfill({json:{exists:true,enabled:true}})});
+  const noOverflow=async name=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true,'horizontal overflow '+name);
+  await page.goto(url+'/');await page.getByRole('link',{name:'Mulai survei'}).waitFor();await noOverflow('home');
+  await page.goto(url+'/admin/login');await page.getByRole('heading',{name:'Masuk ke SKM'}).waitFor();await page.getByRole('button',{name:'Tampilkan password'}).click();assert.equal(await page.locator('#auth-password').getAttribute('type'),'text');await noOverflow('login');
   await page.goto(url+'/survei');
-  await page.getByRole('heading',{name:'Informasi responden'}).waitFor();
+  await page.getByRole('heading',{name:'Informasi responden'}).waitFor();await noOverflow('biodata');assert.equal(await page.getByRole('progressbar').getAttribute('aria-valuenow'),'0');
   for(const [name,value] of [['Unit pelayanan','FARMASI'],['Pendidikan','SMA/SMK/sederajat'],['Pekerjaan','PNS'],['Jenis kelamin','perempuan'],['Domisili','Sukadana']])await page.locator('label').filter({hasText:name}).locator('select').selectOption(value);
   await page.getByLabel('Tanggal pelayanan').fill('2025-01-01');await page.getByLabel('Usia',{exact:true}).fill('25');await page.getByRole('button',{name:'Selanjutnya'}).click();
+  await noOverflow('rating');assert.equal(await page.getByRole('progressbar').getAttribute('aria-valuenow'),'1');await page.getByRole('button',{name:/Sangat Baik/}).click();await page.getByRole('button',{name:'Selanjutnya'}).click();await page.getByRole('button',{name:'Kembali',exact:true}).click();assert.equal(await page.getByRole('button',{name:/Sangat Baik/}).getAttribute('aria-pressed'),'true');
   for(let i=0;i<9;i++){await page.getByRole('button',{name:/Sangat Baik/}).click();await page.getByRole('button',{name:'Selanjutnya'}).click();}
   await page.getByRole('textbox',{name:'Kritik dan saran'}).fill('Synthetic');await page.getByRole('button',{name:'Kirim survei'}).click();await page.getByRole('heading',{name:'Terima kasih!'}).waitFor();assert(submitted);
   modern=true;submitted=false;await page.goto(url+'/survei');await page.getByRole('heading',{name:'Informasi responden'}).waitFor();
@@ -71,8 +75,16 @@ try {
    assert.equal(await page.getByText('99,90',{exact:true}).first().isVisible(),true);assert.equal(await page.getByRole('link',{name:'Backup Database'}).count(),0);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true,'horizontal overflow '+path);
   }
+  await page.goto(url+'/admin/history');await page.getByRole('heading',{name:'Filter laporan'}).waitFor();assert.equal(await page.getByRole('link',{name:'Ringkasan',exact:true}).getAttribute('aria-current'),'page');
+  const periodSelect=page.getByLabel('Periode',{exact:true});await periodSelect.selectOption('custom');assert.equal(await page.getByLabel('Tanggal awal',{exact:true}).isVisible(),true);assert.equal(await page.getByLabel('Bulan',{exact:true}).isVisible(),false);await page.getByLabel('Tanggal awal',{exact:true}).fill('2026-08-01');await page.getByLabel('Tanggal akhir',{exact:true}).fill('2026-07-01');await page.getByRole('button',{name:'Terapkan filter'}).click();await page.getByText('Tanggal akhir tidak boleh lebih awal dari tanggal awal.',{exact:true}).waitFor();
+  await periodSelect.selectOption('month');assert.equal(await page.getByLabel('Bulan',{exact:true}).isVisible(),true);assert.equal(await page.getByLabel('Tanggal awal',{exact:true}).isVisible(),false);await page.getByLabel('Bulan',{exact:true}).selectOption('7');await page.getByRole('button',{name:'Terapkan filter'}).click();await page.waitForURL(u=>u.searchParams.get('period')==='month'&&u.searchParams.get('month')==='7');assert(!new URL(page.url()).searchParams.has('start'));await page.getByRole('heading',{name:'Filter laporan'}).waitFor();await noOverflow('filter');
+  if(viewport.width<500){const toggle=page.getByRole('button',{name:'Buka menu'});await toggle.click();assert.equal(await page.getByRole('button',{name:'Tutup menu'}).getAttribute('aria-expanded'),'true');await page.keyboard.press('Escape');assert.equal(await toggle.getAttribute('aria-expanded'),'false');}
   await page.goto(url+'/admin/feedback');await page.getByText('<script>window.injected=true</script>',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.injected),undefined);
   await page.goto(url+'/admin/forms');await page.getByText('Akses administrator diperlukan.',{exact:true}).waitFor();
+  role='admin';await page.route('**/api/admin/forms',r=>r.fulfill({json:{active:0,versions:[{version:1,total:modernQuestions.length}],logs:[],drafts:[],questions:modernQuestions,biodata:fixture.biodata,draft:0}}));
+  await page.goto(url+'/admin/forms');await page.getByRole('heading',{name:'Manajemen kuesioner',exact:true}).waitFor();await page.getByRole('button',{name:'Kuesioner',exact:true}).click();await page.getByRole('button',{name:'Tambah pertanyaan',exact:true}).waitFor();await noOverflow('form builder');
+  await page.goto(url+'/admin/backup');await page.getByRole('button',{name:'Unduh backup SQL'}).waitFor();await noOverflow('backup');
+  await page.goto(url+'/admin/monitoring');await page.getByRole('heading',{name:'Petugas monitoring'}).waitFor();await noOverflow('monitoring');
   await page.goto(url+'/admin');await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();if(viewport.width<500)await page.getByRole('button',{name:'Buka menu'}).click();await page.getByRole('button',{name:'Keluar',exact:true}).click();await page.waitForURL('**/admin/login');assert.equal(role,null);await page.goto(url+'/admin');await page.waitForURL('**/admin/login');
   assert.deepEqual(errors,[]);await page.close();
   console.log('PASS mocked API browser UI',viewport.width+'x'+viewport.height);

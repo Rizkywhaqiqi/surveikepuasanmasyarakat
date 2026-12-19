@@ -65,3 +65,56 @@ body:not(:has(.skm-admin)) .survey-kiosk input:not([type=checkbox]):not([type=ra
 .survey-loading{display:grid;justify-items:center;gap:14px;text-align:center}.survey-loading-icon{width:42px;height:42px;border:4px solid #d8ebe3;border-top-color:#12665d;border-radius:50%;animation:kiosk-spin .85s linear infinite}@keyframes kiosk-spin{to{transform:rotate(360deg)}}
 @media(max-width:650px){.kiosk-v2 .kiosk-welcome{gap:14px}.kiosk-v2 .kiosk-start{min-height:68px}.survey-kiosk .survey-brand b{font-size:13px}.survey-kiosk .survey-top button{font-size:12px;padding:8px 10px}.survey-kiosk .question{font-size:clamp(22px,5.7vw,30px)}.survey-kiosk .choice strong{font-size:15px}.survey-kiosk .actions button{font-size:14px}.survey-kiosk .choices{gap:10px}}
 @media(max-height:550px) and (orientation:landscape){.kiosk-v2 .kiosk-brandline{padding:5px 10px}.kiosk-brandline .kiosk-logo{width:30px}.kiosk-v2 .kiosk-welcome{gap:7px;padding:0}.kiosk-emblem{width:100px}.kiosk-v2 h1{font-size:36px}.kiosk-v2 .kiosk-description{font-size:15px}.kiosk-v2 .kiosk-start{min-height:54px;padding:10px 20px}.kiosk-v2 .kiosk-footer{padding:0}}
+
+
+/* V2 usability refresh: existing brand, compact layout and generous touch targets. */
+.kiosk-v2 .kiosk-start{border:1px solid #12665d;box-shadow:0 8px 20px #12665d26;border-radius:16px}
+.kiosk-v2 .kiosk-start:active{transform:translateY(1px);box-shadow:0 3px 10px #12665d26}
+.kiosk-v2 .kiosk-brandline{border-radius:14px}
+.kiosk-v2 h1{max-width:760px}
+.survey-kiosk .survey-brand{min-width:0;flex:1 1 240px}
+.survey-kiosk .survey-brand>span{min-width:0}
+.survey-kiosk .survey-brand small{line-height:1.35}
+.survey-kiosk .survey-top{align-items:center;gap:10px}
+body:not(:has(.skm-admin)) .survey-kiosk .primary,
+body:not(:has(.skm-admin)) .survey-kiosk .secondary{border:1px solid #12665d;box-shadow:none;border-radius:12px}
+body:not(:has(.skm-admin)) .survey-kiosk .secondary{border-color:#a9c6bb}
+.survey-kiosk .secondary:hover:not(:disabled){background:#e7f3ec}
+.survey-kiosk .primary:hover:not(:disabled){background:#0c514a}
+.survey-kiosk .survey-required-note{font-size:13px;line-height:1.5;color:#526e65;margin-top:8px}
+.survey-kiosk .fields{gap:18px 20px}
+.survey-kiosk .fields label,.survey-kiosk legend{font-size:15px;line-height:1.4}
+.survey-kiosk .fields fieldset{padding:12px;border:1px solid #d9e8e1;border-radius:12px}
+.survey-kiosk .fields .check{margin:4px 0;padding:9px 6px;min-height:44px;display:flex;gap:10px}
+.survey-kiosk input[type=checkbox],.survey-kiosk input[type=radio]{accent-color:#12665d;width:19px;height:19px;flex:0 0 19px}
+.survey-kiosk .step :is(h1,h2):focus,.survey-kiosk .thanks h1:focus{outline:none}
+.survey-kiosk .survey-choice-hint{margin:-8px 0 20px;text-align:center;color:#466762;font-size:15px;line-height:1.5}
+.survey-kiosk .question{max-width:780px;margin-inline:auto}
+.survey-kiosk .choice:disabled{opacity:.7}
+.survey-kiosk .choice:hover{transform:none}
+.survey-kiosk .choice:focus-visible{outline:3px solid #12665d;outline-offset:3px}
+body:not(:has(.skm-admin)) .survey-kiosk .choice.selected{box-shadow:0 3px 0 #12665d}
+body:not(:has(.skm-admin)) .survey-kiosk .scale .choice.selected{background:#12665d;color:#fff}
+.survey-character-count{text-align:right;color:#526e65;font-size:12px;margin-top:6px;font-variant-numeric:tabular-nums}
+.survey-kiosk .actions{margin-bottom:0;gap:12px}
+.survey-kiosk .actions .primary{max-width:68%}
+.survey-kiosk .thanks p{max-width:460px;line-height:1.65}
+@media(max-width:650px){
+ .survey-kiosk{align-items:start;padding:12px 10px}
+ body:not(:has(.skm-admin)) .survey-kiosk .panel{margin:0;padding:18px 15px;border-radius:18px}
+ .survey-kiosk .survey-brand{flex-basis:190px}
+ .survey-kiosk .survey-brand img{width:32px!important;height:39px!important}
+ .survey-kiosk .survey-brand small{font-size:11px}
+ .survey-kiosk .survey-top button{min-height:44px;white-space:normal}
+ .survey-kiosk .fields{gap:15px;margin-bottom:18px}
+ .survey-kiosk .choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body:not(:has(.skm-admin)) .survey-kiosk .choice{min-height:112px;padding:12px 6px}
+ body:not(:has(.skm-admin)) .survey-kiosk .scale .choice{min-height:52px;padding:8px 4px;font-size:19px}
+ .survey-kiosk .question{margin-top:14px;margin-bottom:20px}
+ .survey-kiosk .survey-choice-hint{font-size:14px;margin-bottom:15px}
+ .survey-kiosk .actions{margin-top:20px;padding-top:14px}
+ .survey-kiosk .actions .primary{max-width:none}
+ .survey-kiosk .actions button{min-height:52px}
+ .survey-question-screen .actions{position:sticky;bottom:0;padding:12px 0 max(12px,env(safe-area-inset-bottom));background:#fff;z-index:2}
+}
+@media(max-width:360px){.survey-kiosk .survey-top button{width:100%;justify-content:center}.survey-kiosk .scale{gap:7px}.survey-kiosk .actions button{font-size:13px;padding:11px 9px}}
