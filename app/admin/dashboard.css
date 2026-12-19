@@ -166,3 +166,8 @@ body:has(.skm-admin){background:#f3f7f6}
 @media(max-width:370px){.skm-admin .skm-filter-fields{grid-template-columns:1fr}.skm-admin .skm-kpis{grid-template-columns:1fr}.skm-admin .skm-heading h1{font-size:26px}}
 
 .skm-admin .skm-filter-error{color:#942e24;background:#fff3ee;padding:10px;border-radius:8px;margin:0 0 12px}
+
+.skm-admin .hist-export>div{display:grid;gap:4px;min-width:245px;max-width:calc(100vw - 44px);z-index:6}
+.skm-admin .hist-export>div .hist-button{justify-content:flex-start;width:100%;min-height:44px}
+.skm-admin .hist-button.solid{background:#12665d;border-color:#12665d}
+@media(max-width:650px){.skm-admin .skm-report-actions{width:100%;justify-content:flex-start}.skm-admin .skm-report-actions>a,.skm-admin .skm-report-actions>div{width:100%}.skm-admin .hist-export summary{width:100%}.skm-admin .hist-export>div{left:0;right:0;min-width:0;max-width:100%}}

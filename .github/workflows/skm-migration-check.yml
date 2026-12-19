@@ -55,3 +55,13 @@ jobs:
             migration/backend/wrangler.jsonc
           if-no-files-found: error
           retention-days: 3
+
+
+      - name: Publish synthetic UI audit screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: skm-ui-audit
+          path: migration/browser-tests/ui-audit/
+          if-no-files-found: ignore
+          retention-days: 3
