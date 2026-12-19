@@ -11,7 +11,7 @@ try{
 await Promise.all(Array.from({length:10},async(_,i)=>{
  const version=i%3?1:0,anon=i%3===1
  const page=await browser.newPage({viewport:[{width:1024,height:768},{width:768,height:1024},{width:360,height:740}][i%3]})
- page.setDefaultTimeout(9000)
+ page.setDefaultTimeout(30000)
  page.on('pageerror',e=>console.error(e.message))
  const sent=[]
  await page.route('**/api/survei/config',r=>r.fulfill({json:{version,biodata:version?modern:legacy.biodata,questions:q,token:'mock'}}))

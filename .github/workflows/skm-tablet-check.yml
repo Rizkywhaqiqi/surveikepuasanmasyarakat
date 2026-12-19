@@ -30,6 +30,6 @@ jobs:
           npm ci --prefix migration/browser-tests
           cd migration/browser-tests
           npx playwright install --with-deps chromium --only-shell
-          node ../frontend/node_modules/vite/bin/vite.js preview ../frontend --port 4207 &
+          node ../frontend/node_modules/vite/bin/vite.js preview ../frontend --host 127.0.0.1 --port 4207 &
           sleep 3
           node tablet.mjs
