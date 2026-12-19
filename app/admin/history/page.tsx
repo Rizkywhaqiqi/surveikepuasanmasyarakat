@@ -19,7 +19,7 @@ export default async function Page({searchParams}:{searchParams:Promise<Params>}
  const delta=(current:number|null,prev:number|null|undefined)=>current===null||prev===null||prev===undefined?'':(current-prev>=0?'+':'')+dec(current-prev)+' vs periode sebelumnya';
 
  const trendPromise=c.tab==='overview'?c.aggregate(monthlyTrendSql):null;
- const demographicsPromise=c.tab==='demography'?c.aggregate("SELECT v.kind,v.label,count(*)::int AS total FROM scored CROSS JOIN LATERAL (VALUES ('gender',gender),('education',education),('occupation',occupation),('address',address),('unit',unit),('age',CASE WHEN age IS NULL OR age<0 OR age>200 THEN 'Tidak valid / kosong' WHEN age<=20 THEN '≤20 tahun' WHEN age<=30 THEN '21–30 tahun' WHEN age<=40 THEN '31–40 tahun' WHEN age<=50 THEN '41–50 tahun' WHEN age<=60 THEN '51–60 tahun' ELSE '>60 tahun' END)) v(kind,label) GROUP BY 1,2 ORDER BY 1,3 DESC,2"):null;
+ const demographicsPromise=c.tab==='demography'?c.aggregate("SELECT v.kind,v.label,count(*)::int AS total FROM scored CROSS JOIN LATERAL (VALUES ('gender',gender),('education',education),('occupation',occupation),('address',address),('unit',unit),('age',CASE WHEN age IS NULL OR age<0 OR age>120 THEN 'Tidak valid / kosong' WHEN age<=20 THEN '≤20 tahun' WHEN age<=30 THEN '21–30 tahun' WHEN age<=40 THEN '31–40 tahun' WHEN age<=50 THEN '41–50 tahun' WHEN age<=60 THEN '51–60 tahun' ELSE '>60 tahun' END)) v(kind,label) GROUP BY 1,2 ORDER BY 1,3 DESC,2"):null;
  const list=c.tab==='respondents'||c.tab==='feedback';const where=c.tab==='feedback'?feedbackWhere:searchWhere;
  const count=list?Number((await c.query('SELECT count(*)::int AS total FROM scored WHERE '+where,[c.search])).rows[0].total):0;
  const page=Math.min(c.page,Math.max(1,Math.ceil(count/15)));

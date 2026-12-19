@@ -23,8 +23,7 @@ const row=(await db.query('SELECT disability,answers,format_version,biodata FROM
 assert.deepEqual(row.disability,[1,4]); assert.equal(row.format_version,'skm-v2');
 assert.equal(row.biodata.age,'22');assert.equal(row.answers.comment,JSON.parse(params(1)[10]).comment);
 console.log('PASS modern create, replay, JSONB, array and parameter mapping');
-await db.exec(await readFile(new URL('../../database/008_age_range.sql',import.meta.url),'utf8'));
-const bad=params(2);bad[6]=201;await assert.rejects(()=>submit(bad));
+const bad=params(2);bad[6]=121;await assert.rejects(()=>submit(bad));
 assert.deepEqual(await counts(),{receipts:1,submissions:1});
 console.log('PASS modern rollback on constraint');
 const future=params(3);future[5]='9999-01-01';
@@ -33,9 +32,9 @@ assert.deepEqual(await counts(),{receipts:1,submissions:1});
 console.log('PASS modern future date');
 await db.exec("UPDATE skm.form_versions SET biodata='[]' WHERE version=2");
 assert.equal(await submit(params(4)),'version_changed');
-const updated=params(4);updated[6]=200;updated[15]='[]';assert.equal(await submit(updated),'created');
-assert.equal((await db.query('SELECT age FROM skm.submissions WHERE age=200')).rows[0].age,200);
-console.log('PASS modern config snapshot mismatch, replacement and age 200');
+const updated=params(4);updated[6]=120;updated[15]='[]';assert.equal(await submit(updated),'created');
+assert.equal((await db.query('SELECT age FROM skm.submissions WHERE age=120')).rows[0].age,120);
+console.log('PASS modern config snapshot mismatch, replacement and age 120');
 await db.exec("INSERT INTO skm.activation(version,effective_at) VALUES(0,now())");
 assert.equal(await submit(params(5)),'version_changed');assert.equal(await submit(params(1)),'duplicate');
 assert.deepEqual(await counts(),{receipts:2,submissions:2});
@@ -44,3 +43,4 @@ await db.exec("INSERT INTO skm.activation(version,effective_at) VALUES(2,now());
 const suppressed=params(6);suppressed[15]='[]';await assert.rejects(()=>submit(suppressed));assert.deepEqual(await counts(),{receipts:2,submissions:2});
 console.log('PASS modern suppressed insert rollback');
 await db.close();
+

@@ -20,7 +20,7 @@ try {
   let holdSession=null,holdData=null,sessionCalls=0;
   await page.route('**/api/session',async r=>{sessionCalls++;if(holdSession)await holdSession;return role?r.fulfill({json:{role,id:'1'}}):r.fulfill({status:401,json:{error:'Silakan login'}})});
   await page.route('**/api/survei/config',r=>r.fulfill({json:{...fixture,questions:modern?modernQuestions:fixture.questions,version:modern?1:0,token:'synthetic-token'}}));
-  await page.route('**/api/survei',r=>{const body=r.request().postDataJSON();assert.equal(body.token,'synthetic-token');if(modern){assert.equal(body.biodata.unit,'FARMASI');assert.equal(body.biodata.age,'200');assert.equal(body.answers['2537227'],10);assert.equal(body.answers['2537228'],10);assert.equal(body.answers['2537173'],4);}else{assert.equal(body.age,1);assert.equal(body.answers['1'],4);assert.equal(body.answers['9'],4);}submitted=true;return r.fulfill({status:201,json:{ok:true}})});
+  await page.route('**/api/survei',r=>{const body=r.request().postDataJSON();assert.equal(body.token,'synthetic-token');if(modern){assert.equal(body.biodata.unit,'FARMASI');assert.equal(body.biodata.age,'120');assert.equal(body.answers['2537227'],10);assert.equal(body.answers['2537228'],10);assert.equal(body.answers['2537173'],4);}else{assert.equal(body.age,1);assert.equal(body.answers['1'],4);assert.equal(body.answers['9'],4);}submitted=true;return r.fulfill({status:201,json:{ok:true}})});
   await page.route('**/api/admin/report?*',async r=>{
    if(holdData)await holdData;
    const tab=new URL(r.request().url()).searchParams.get('tab');
@@ -37,7 +37,7 @@ try {
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Pontianak',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const date=page.getByLabel('Tanggal pelayanan'),age=page.getByLabel('Usia',{exact:true});
   assert.equal(await date.inputValue(),today);assert.equal(await date.getAttribute('max'),today);
-  assert.deepEqual(await age.locator('option').evaluateAll(o=>o.map(x=>x.value)),['',...Array.from({length:200},(_,i)=>String(i+1))]);
+  assert.deepEqual(await age.locator('option').evaluateAll(o=>o.map(x=>x.value)),['',...Array.from({length:120},(_,i)=>String(i+1))]);
   assert.equal(await page.locator('.survey-biodata-grid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
   await date.fill('2099-01-01');assert.equal(await date.evaluate(e=>e.validity.rangeOverflow),true);
   await date.fill('2025-01-01');await age.selectOption('1');await page.getByRole('button',{name:'Selanjutnya'}).click();
@@ -46,7 +46,7 @@ try {
   await page.getByRole('textbox',{name:'Kritik dan saran'}).fill('Synthetic');await page.getByRole('button',{name:'Kirim survei'}).click();await page.getByRole('heading',{name:'Terima kasih!'}).waitFor();assert(submitted);assert.equal(await page.locator('.thanks > svg').evaluate(e=>getComputedStyle(e).animationName),'skm-answer-confirm');
   modern=true;submitted=false;await page.goto(url+'/survei');await page.getByRole('heading',{name:'Informasi responden'}).waitFor();
   for(const [name,value] of [['Unit pelayanan','FARMASI'],['Pendidikan','4'],['Pekerjaan','1']])await page.locator('label').filter({hasText:name}).locator('select').selectOption(value);
-  assert.equal(await page.getByLabel(/Tanggal pelayanan/).inputValue(),today);assert.equal(await page.getByLabel(/Tanggal pelayanan/).getAttribute('max'),today);await page.getByLabel(/Tanggal pelayanan/).fill('2025-01-01');await page.getByLabel(/Usia/).selectOption('200');await page.getByRole('button',{name:'Selanjutnya'}).click();
+  assert.equal(await page.getByLabel(/Tanggal pelayanan/).inputValue(),today);assert.equal(await page.getByLabel(/Tanggal pelayanan/).getAttribute('max'),today);await page.getByLabel(/Tanggal pelayanan/).fill('2025-01-01');await page.getByLabel(/Usia/).selectOption('120');await page.getByRole('button',{name:'Selanjutnya'}).click();
   for(let i=0;i<modernQuestions.length;i++){
    const q=modernQuestions[i];if(q.type==='rating4')await page.getByRole('button',{name:/Sangat Baik/}).click();else if(q.type==='rating10')await page.getByRole('button',{name:'10',exact:true}).click();else await page.getByRole('textbox').fill('Synthetic modern');
    await page.getByRole('button',{name:i===modernQuestions.length-1?'Kirim survei':'Selanjutnya'}).click();

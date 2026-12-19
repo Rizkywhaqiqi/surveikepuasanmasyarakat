@@ -38,10 +38,10 @@ const x=await exportRows('records',0);assert.equal(x.rows.length,2);assert.equal
 assert.equal((await exportRows('records',1)).rows.length,1);
 assert.equal((await exportRows('feedback',0)).rows.length,1);assert.equal((await exportRows('feedback',0)).rows[0].comment,'ok');
 console.log('PASS export cursor, immutable version, snapshot, rating details and no direct PII');
-await db.exec("UPDATE skm.submissions SET age=200 WHERE id=1; UPDATE skm.submissions SET age=201 WHERE id=2;");
+await db.exec("UPDATE skm.submissions SET age=120 WHERE id=1; UPDATE skm.submissions SET age=121 WHERE id=2;");
 const ages=(await run({v:1})).demography.filter(r=>r.kind==='age');
 assert(ages.some(r=>r.label==='>60'&&Number(r.total)===1));
 assert(ages.some(r=>r.label==='Tidak valid / kosong'&&Number(r.total)===1));
-console.log('PASS age 200 valid in report; 201 invalid');
+console.log('PASS age 120 valid in report; 121 invalid');
 await db.close();
 
