@@ -42,11 +42,11 @@ export default function Dashboard({role}){
  const current=data?.basis===basis?data:null;
  const max=Math.max(1,...(data?.weekly||[]).map(x=>x.total||0));
  return <><header className="skm-top"><span>{role==='viewer'?'Monitoring':'Administrator'} / Dashboard</span>{data&&<span className="skm-pill">SKM v.{data.activeVersion} aktif</span>}</header>
- <section className="skm-main monitor"><div className="skm-heading"><div><h1>Dashboard monitoring</h1><p>Semua versi · Berdasarkan {service?'tanggal pelayanan':'waktu kirim'} (WIB)</p></div>
+ <section className="skm-main monitor" aria-busy={!current&&!error}><div className="skm-heading"><div><h1>Dashboard monitoring</h1><p>Semua versi · Berdasarkan {service?'tanggal pelayanan':'waktu kirim'} (WIB)</p></div>
  <div className="activity-controls"><label>Dasar tanggal<select value={basis} onChange={e=>{setData(null);setBasis(e.target.value)}}><option value="service">Tanggal pelayanan</option><option value="submitted">Waktu kirim</option></select></label>
  <button className="secondary" disabled={busy} onClick={()=>refresh.current?.()}><RefreshCw size={15}/> {busy?'Memperbarui…':'Perbarui'}</button></div></div>
  {error&&<div role="alert">{error}</div>}
- {!current&&busy&&<p role="status">Memuat aktivitas survei…</p>}
+ {!current&&!error&&<span className="activity-pending" role="status" aria-label="Memuat aktivitas survei"/>}
  {current&&<><div className="skm-cards skm-kpis">{[
  [service?'Respons hari ini':'Pengisian hari ini',data.todayCount,ClipboardCheck,data.today],['Minggu ini',data.weekCount,CalendarDays,data.weekStart],['Bulan ini',data.monthCount,CalendarRange,data.monthStart],['Masukan hari ini',data.todayFeedback,MessageSquare,data.today]
  ].map(([title,n,Icon,day],i)=><article key={title} className={'skm-card '+(!i?'skm-featured':'')}><div className="skm-card-top">{title}<span className="skm-card-icon"><Icon size={17}/></span></div><strong>{fmt(n)}</strong><small>{i===1||i===2?'Sejak ':''}{date(day,{day:'numeric',month:'long',year:'numeric'})}</small></article>)}</div>
