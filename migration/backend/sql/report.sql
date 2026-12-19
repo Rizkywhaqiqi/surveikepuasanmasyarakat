@@ -47,26 +47,26 @@ WITH cfg AS (
  AND response_id=scored.response_id AND kind='feedback' ORDER BY id DESC LIMIT 1) tag ON $7='feedback'
  WHERE ($7<>'respondents' OR $17::text='' OR privacy=$17)
  AND ($7<>'feedback' OR $18::text='' OR coalesce(nullif(tag.category,''),'Belum dikategorikan')=$18)
- AND ($7::text<>'feedback' OR $14::text='' OR coalesce(fu.status,'new')=$14::text)
+
  AND ($7::text<>'feedback' OR nullif(btrim(comment),'') IS NOT NULL)
  AND ($8::text='' OR strpos(lower(CASE WHEN $7='feedback' THEN concat_ws(' ',unit,service_type,comment,day) ELSE concat_ws(' ',scored.id,scored.response_id,CASE WHEN $16::boolean THEN profile->>'name' END,unit,service_type,education,occupation,gender,age,day) END),lower($8))>0)
-), items AS (
+), final_set AS (SELECT * FROM searched WHERE $7<>'feedback' OR $14::text='' OR followup_status=$14), items AS (
  SELECT id,response_id::text,privacy,excluded,category,
  CASE WHEN $16 AND $7='respondents' AND privacy<>'Anonim' THEN profile->>'name' END AS name,
  CASE WHEN $16 AND $7 IN ('respondents','feedback') THEN
  (SELECT jsonb_agg(jsonb_build_object('status',value,'at',created_at,'actor',actor,'note',note,'category',category) ORDER BY id DESC)
- FROM skm.review_events h WHERE h.version=(SELECT version FROM settings) AND h.response_id=searched.response_id
+ FROM skm.review_events h WHERE h.version=(SELECT version FROM settings) AND h.response_id=final_set.response_id
  AND kind=CASE WHEN $7='feedback' THEN 'feedback' ELSE 'validity' END) END AS history,
  to_char(day,'DD/MM/YYYY') AS date,unit,service_type,age,gender,education,occupation,score,
  CASE WHEN $7='feedback' THEN left(comment,4000) END AS comment,
  CASE WHEN $7='feedback' THEN followup_status END AS followup_status, CASE WHEN $7='feedback' AND $16 THEN followup_note END AS followup_note,
  CASE WHEN $7='respondents' THEN (SELECT jsonb_object_agg(q->>'code',CASE WHEN jsonb_typeof(answers->(q->>'code'))='number' THEN answers->(q->>'code') END) FROM settings CROSS JOIN LATERAL jsonb_array_elements(questions) q WHERE q->>'type'<>'text') END AS answers
- FROM searched WHERE $7 IN ('respondents','feedback','overview')
+ FROM final_set WHERE $7 IN ('respondents','feedback','overview')
  ORDER BY 
  CASE WHEN $11::text='date' AND $12::text='asc' THEN day END ASC NULLS LAST,
  CASE WHEN $11='date' AND $12='desc' THEN day END DESC NULLS LAST,
- CASE WHEN $11='id' AND $12='asc' THEN searched.response_id END ASC NULLS LAST,
- CASE WHEN $11='id' AND $12='desc' THEN searched.response_id END DESC NULLS LAST,
+ CASE WHEN $11='id' AND $12='asc' THEN final_set.response_id END ASC NULLS LAST,
+ CASE WHEN $11='id' AND $12='desc' THEN final_set.response_id END DESC NULLS LAST,
  CASE WHEN $11='unit' AND $12='asc' THEN unit END ASC NULLS LAST,
  CASE WHEN $11='unit' AND $12='desc' THEN unit END DESC NULLS LAST,
  CASE WHEN $11='age' AND $12='asc' THEN age END ASC NULLS LAST,
@@ -77,7 +77,7 @@ WITH cfg AS (
  CASE WHEN $11='occupation' AND $12='desc' THEN occupation END DESC NULLS LAST,
  CASE WHEN $11='score' AND $12='asc' THEN score END ASC NULLS LAST,
  CASE WHEN $11='score' AND $12='desc' THEN score END DESC NULLS LAST,
- day DESC NULLS LAST,searched.response_id DESC LIMIT CASE WHEN $7='overview' THEN 5 ELSE $15::int END OFFSET $9::int
+ day DESC NULLS LAST,final_set.response_id DESC LIMIT CASE WHEN $7='overview' THEN 5 ELSE $15::int END OFFSET $9::int
 ), rating_counts AS (
  SELECT e.key AS code,(e.value#>>'{}')::numeric AS rating,count(*) AS n
  FROM filtered s CROSS JOIN LATERAL jsonb_each(s.answers) e
@@ -134,7 +134,7 @@ SELECT jsonb_build_object(
  AND field->>'key' NOT IN ('unit','age','gender','address','education','occupation','name','email','phone','service_date','nik','no_rm','medical_record_number')
  GROUP BY 1,2) t),'[]'::jsonb),
   'integrity',coalesce((SELECT jsonb_object_agg(code,mean) FROM (SELECT e.key code,avg((e.value #>> '{}')::numeric)::float mean FROM filtered CROSS JOIN LATERAL jsonb_each(answers) e WHERE jsonb_typeof(e.value)='number' AND e.key IN(SELECT q->>'code' FROM settings CROSS JOIN LATERAL jsonb_array_elements(questions) q WHERE q->>'type'='rating10' OR q->>'group' IN ('Diskriminasi Layanan','Kecurangan Pelayanan','Penerimaan Di Luar Ketentuan','Pungutan Liar','Percaloan')) GROUP BY e.key) i),'{}'::jsonb),
- 'records',coalesce((SELECT jsonb_agg(i) FROM items i),'[]'::jsonb),'matched',(SELECT count(*) FROM searched),
+ 'records',coalesce((SELECT jsonb_agg(i) FROM items i),'[]'::jsonb),'matched',(SELECT count(*) FROM final_set),
  'snapshot',coalesce((SELECT max(response_id)::text FROM filtered),'0')
 )::text AS result FROM settings f WHERE f.questions IS NOT NULL;
 

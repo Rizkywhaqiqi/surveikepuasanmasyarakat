@@ -79,3 +79,7 @@ body .theme{position:fixed;right:12px;top:9px;z-index:99;background:white;border
  .bottom a[aria-current]{background:var(--leaf)}
  .collapseNav{display:none}
 }
+.account-dialog{margin:auto;padding:24px;border:2px solid #173b31;box-shadow:5px 5px #173b31;border-radius:16px;width:min(440px,94vw);color:#173b31}
+.account-dialog::backdrop{background:#16382d88}
+.account-dialog form,.account-dialog label{display:grid;gap:12px}
+.account-dialog input{box-sizing:border-box;width:100%;padding:12px}

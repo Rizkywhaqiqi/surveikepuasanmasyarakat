@@ -33,3 +33,9 @@ jobs:
           node ../frontend/node_modules/vite/bin/vite.js preview ../frontend --host 127.0.0.1 --port 4207 &
           sleep 3
           node tablet.mjs
+      - name: SQL regressions on isolated PGlite
+        if: always()
+        run: |
+          npm ci --prefix migration/sql-tests
+          node migration/sql-tests/management.test.mjs
+          node migration/sql-tests/report.test.mjs

@@ -8,9 +8,8 @@ const EDIT:&str="SELECT skm.edit_unused_form_version($1::int,$2::jsonb,$3::jsonb
 const SAVE:&str=include_str!("../sql/admin-save-draft.sql");
 const PUBLISH:&str=include_str!("../sql/admin-publish.sql");
 const ACTIVATE:&str=include_str!("../sql/admin-activate.sql");
-const MONITOR_SAVE:&str=include_str!("../sql/admin-monitoring-save.sql");
-const MONITOR_DISABLE:&str=include_str!("../sql/admin-monitoring-disable.sql");
-const MONITOR_READ:&str="SELECT jsonb_build_object('exists',count(*)=1,'enabled',coalesce(bool_or(enabled),false))::text FROM skm.viewer_accounts WHERE username='monitoring'";
+const ACCESS:&str="SELECT skm.manage_access($1,$2,$3::bigint,$4::bigint,$5,$6,$7)::text";
+const MONITOR_READ:&str="SELECT jsonb_build_object('accounts',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id::text,'username',username,'enabled',enabled) ORDER BY username) FROM skm.viewer_accounts),'[]'::jsonb),'events',(SELECT jsonb_agg(row_to_json(e)) FROM (SELECT * FROM skm.operation_log ORDER BY id DESC LIMIT 30) e))::text";
 const DRAFT_READ:&str="SELECT jsonb_build_object('questions',questions,'biodata',coalesce(biodata,$2::jsonb))::text FROM skm.form_drafts WHERE id=$1::int";
 const TABLES:[(&str,&str,&str);8]=[
  ("public.respondents","id","integer"),("public.survey_responses","id","integer"),
@@ -40,8 +39,8 @@ async fn read_body(mut req:Request,limit:usize)->Result<Option<Value>>{
 async fn query(db:&str,host:&str,sql:&str,p:&[Value])->Result<Value>{neon::query(db,host,sql,p).await.map_err(|_|Error::RustError("Management database unavailable".into()))}
 pub async fn handle(req:Request,env:&Env,path:&str)->Result<Response>{
  let Some(i)=auth::identity(&req,env).await?else{return fail(401,"Silakan login.")};
- if i.role!=Role::Admin{return fail(403,"Akses khusus administrator.")}
- let limiter=env.get_binding::<RateLimiter>(if path=="/api/admin/backup"{"BACKUP_LIMITER"}else{"REPORT_LIMITER"})?;let key=req.headers().get("cf-connecting-ip")?.unwrap_or_else(||"unknown".into());
+ if i.role!=Role::Admin && path!="/api/admin/password"{return fail(403,"Akses khusus administrator.")}
+ let limiter=env.get_binding::<RateLimiter>(if path=="/api/admin/password"{"LOGIN_LIMITER"}else if path=="/api/admin/backup"{"BACKUP_LIMITER"}else{"REPORT_LIMITER"})?;let key=req.headers().get("cf-connecting-ip")?.unwrap_or_else(||"unknown".into());
  if !limiter.limit(key).await?.success{return fail(429,"Terlalu banyak permintaan.")}
  let host=env.var("PILOT_DATABASE_HOST")?.to_string();
  let legacy:Value=serde_json::from_str(LEGACY).map_err(|_|Error::RustError("Missing form defaults".into()))?;
@@ -105,17 +104,17 @@ pub async fn handle(req:Request,env:&Env,path:&str)->Result<Response>{
  let Some(v)=valid_id(&body["version"],true)else{return fail(400,"Versi tidak valid.")};
  let at=if action=="schedule"{let Some(at)=schedule(&body)else{return fail(400,"Jadwal tidak valid.")};json!(at)}else{Value::Null};
  (ACTIVATE,vec![json!(v),at,json!(i.id)])},
- ("/api/admin/monitoring","save")=>{
- let Some(p)=body["password"].as_str().filter(|p|p.encode_utf16().count()>=12&&p.len()<=72)else{return fail(400,"Kata sandi minimal 12 karakter, maksimal 72 byte.")};
- (MONITOR_SAVE,vec![json!(p)])},
- ("/api/admin/monitoring","disable")=>(MONITOR_DISABLE,vec![]),
+ ("/api/admin/monitoring","create"|"reset"|"enable"|"suspend")|("/api/admin/password","password")|("/api/admin/forms","cancel")=>{
+ let pass=body["password"].as_str();
+ if matches!(action,"create"|"reset"|"password")&&!pass.is_some_and(|p|p.chars().count()>=12&&p.len()<=72){return fail(400,"Kata sandi minimal 12 karakter dan maksimal 72 byte.")}
+ (ACCESS,vec![json!(action),json!(if i.role==Role::Admin{"admin"}else{"viewer"}),json!(i.id),json!(valid_id(&body["id"],false)),json!(body["username"].as_str()),json!(pass),json!(body["current"].as_str())])},
  _=>return fail(400,"Permintaan tidak valid.")
  };
- let raw=if sql==ACTIVATE||sql==PUBLISH{
- let lock=if sql==ACTIVATE{include_str!("../sql/admin-activation-lock.sql")}else{"SELECT pg_advisory_xact_lock(20261218, 1)"};
+ let raw=if sql==ACTIVATE||sql==PUBLISH||sql==EDIT||action=="cancel"{
+ let lock=if sql!=PUBLISH{include_str!("../sql/admin-activation-lock.sql")}else{"SELECT pg_advisory_xact_lock(20261218, 1)"};
  neon::locked_query(&db,&host,lock,sql,&params).await.map_err(|_|Error::RustError("Database transaction unavailable".into()))?
  }else{query(&db,&host,sql,&params).await?};
- match result_id(&raw){Some(id)=>json_status(json!({"ok":true,"id":id}),200),None=>fail(409,if action=="edit"{"Versi terkunci atau telah diubah administrator lain. Muat ulang halaman."}else{"Data berubah atau tidak ditemukan. Muat ulang halaman."})}
+ match result_id(&raw){Some(id)=>json_status(json!({"ok":true,"id":id}),200),None=>fail(409,if action=="password"{"Periksa kata sandi saat ini dan gunakan kata sandi baru yang berbeda."}else if action=="create"{"Periksa nama pengguna atau gunakan nama lain."}else if action=="edit"{"Versi terkunci atau telah diubah administrator lain. Muat ulang halaman."}else{"Data berubah atau tidak ditemukan. Muat ulang halaman."})}
 }
 #[cfg(test)]mod tests{
  use super::*;

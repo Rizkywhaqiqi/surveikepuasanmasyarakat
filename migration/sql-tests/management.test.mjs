@@ -48,5 +48,23 @@ await run('admin-monitoring-disable');assert.equal((await row()).enabled,false);
 await db.exec("INSERT INTO public.admin VALUES(1,'monitoring','not-a-real-hash')");
 assert.equal((await run('admin-monitoring-save',['synthetic-long-pass-3'])).length,0);
 console.log('PASS monitoring bcrypt rotation, disabling revokes sessions, collision rejected');
-await db.close();
 
+{
+await db.exec(await readFile(new URL('../../database/014_skm_operations.sql',import.meta.url),'utf8'));
+const access=async(op,who='admin',uid=1,target=null,name=null,p=null,old=null)=>(await db.query('SELECT skm.manage_access($1,$2,$3,$4,$5,$6,$7) AS id',[op,who,uid,target,name,p,old])).rows[0].id;
+const p='synthetic-password-123',p2=p+'4';
+const id=await access('create','admin',1,null,'monitor_2',p);
+assert(id);assert.equal(await access('create','admin',1,null,'monitoring',p),null);
+assert.equal(await access('suspend','viewer',id,id),null);
+assert.equal(await access('password','viewer',id,null,null,p2,'wrong'),null);
+assert.equal(await access('password','viewer',id,null,null,p2,p),id);
+for(const op of ['suspend','enable','reset'])assert.equal(await access(op,'admin',1,id,null,p),id);
+assert.equal((await db.query('select session_version from skm.viewer_accounts where id=$1',[id])).rows[0].session_version,4);
+for(const pending of [true,false]){
+ const k=(await db.query("insert into skm.activation(version,effective_at) values (0,now() "+(pending?'+':'-')+" interval '3 days') returning id")).rows[0].id;
+ assert.equal(await access('cancel','admin',1,k),pending?k:null)
+}
+assert(!JSON.stringify((await db.query('select * from skm.operation_log')).rows).includes(p));
+console.log('PASS account isolation, revocation, password checks, audit, pending-only cancellation');
+await db.close();
+}

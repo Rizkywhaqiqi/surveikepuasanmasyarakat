@@ -45,4 +45,30 @@ await Promise.all(Array.from({length:10},async(_,i)=>{
  await page.close()
 }))
 console.log('PASS 10 concurrent browser contexts with mocked transport, v0 + anonymous + identified')
+for(const role of ['viewer','admin']){
+ const page=await browser.newPage({viewport:{width:1280,height:900}})
+ const errors=[]
+ page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+ page.setDefaultTimeout(12000)
+ await page.route('**/api/session',r=>r.fulfill({json:{role,id:'1'}}))
+ await page.route('**/api/admin/dashboard?*',r=>r.fulfill({json:{basis:'submitted',asOf:'2026-12-19T12:00:00Z',activeVersion:1,weekStart:'2026-12-14',monthStart:'2026-12-01',today:'2026-12-19',todayCount:1,weekCount:2,monthCount:3,yearCount:4,latest:[],feedback:[],weekly:[]}}))
+ await page.route('**/api/survei/config',r=>r.fulfill({json:{biodata:modern}}))
+ await page.route('**/api/admin/monitoring',r=>r.fulfill({json:{accounts:[{id:'1',username:'monitor_1',enabled:true}]}}))
+ await page.goto(url+'/admin')
+ await page.getByText('Pengisian hari ini',{exact:true}).waitFor()
+ await page.getByRole('button',{name:'Ubah kata sandi'}).click()
+ await page.getByRole('button',{name:'Batal'}).click()
+ await page.goto(url+'/admin/qr')
+ await page.locator('select').selectOption('INSTALASI RAWAT JALAN')
+ assert.match(await page.getByText('Buka survei',{exact:true}).getAttribute('href'),/unit=INSTALASI/)
+ for(const button of ['Unduh PNG','Poster PDF']){
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByText(button,{exact:true}).click()])
+  assert.equal(await download.failure(),null)
+ }
+ await page.goto(url+'/admin/monitoring')
+ await page.getByText(role==='admin'?'monitor_1':'Akses administrator diperlukan.',{exact:true}).waitFor()
+ assert.deepEqual(errors,[])
+ await page.close()
+}
+console.log('PASS synthetic dashboard, QR downloads, accounts and Monitoring route isolation')
 }finally{await browser.close()}

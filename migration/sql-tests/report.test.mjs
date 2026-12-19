@@ -20,8 +20,8 @@ INSERT INTO skm.submissions VALUES(1,'farmasi-v1','2026-07-01','FARMASI',23,4,1,
 await db.exec("CREATE ROLE skm_v2_prod_manage_rw; CREATE ROLE skm_v2_prod_report_ro; CREATE ROLE skm_v2_prod_backup_ro;");
 await db.exec(await readFile(new URL("../../database/012_feedback_followup.sql",import.meta.url),"utf8"));
 await db.exec(await readFile(new URL("../../database/013_skm_review.sql",import.meta.url),"utf8"));
-const run=async({v=0,start='2026-07-01',end='2027-01-01',unit='',tab='overview',q='',offset=0,snapshot=null,sort='date',dir='desc',service_type='',status=''}={})=>{
- const rows=(await db.query(sql,[v,JSON.stringify(legacy.questions),JSON.stringify(legacy.biodata),start,end,unit,tab,q,offset,snapshot,sort,dir,service_type,status,25,true,"",""])).rows;
+const run=async({v=0,start='2026-07-01',end='2027-01-01',unit='',tab='overview',q='',offset=0,snapshot=null,sort='date',dir='desc',service_type='',status='',admin=true}={})=>{
+ const rows=(await db.query(sql,[v,JSON.stringify(legacy.questions),JSON.stringify(legacy.biodata),start,end,unit,tab,q,offset,snapshot,sort,dir,service_type,status,25,admin,"",""])).rows;
  return JSON.parse(rows[0].result);
 };
 const a=await run(); assert.equal(a.total,3);assert.equal(a.valid,2);assert.equal(a.means['1'],4);assert.equal(a.comments,2);assert.equal(a.units.find(u=>u.unit==='FARMASI').valid,1);assert.equal(a.units.find(u=>u.unit==='FARMASI').means['1'],4);assert.equal(a.records[1].response_id,'10');assert(!JSON.stringify(a.records).includes('PRIVATE'));assert(a.demography.some(r=>r.kind==='address'));assert(!JSON.stringify(a).includes('PRIVATE NAME'));
@@ -77,5 +77,15 @@ assert.equal(service.basis,'service');assert.equal(service.todayCount,3);assert.
 assert(service.latest.some(r=>r.submitted_at===null));
 assert.equal(service.todayFeedback,2);assert(!JSON.stringify(service).includes('PRIVATE'));
 console.log('PASS distribution, invalid ratings, distinct service and submission dates, cross-version totals and feedback');
-await db.close();
 
+const review=async state=>db.exec("SELECT skm.review_response(0,1,'validity','"+state+"','','PRIVATE justification',1)");
+const before=await run();
+await review('excluded');
+assert.equal((await run()).valid,before.valid-1);
+assert(!JSON.stringify(await run({tab:'respondents',admin:false})).includes('PRIVATE'));
+await review('valid');
+assert.equal((await run()).valid,before.valid);
+assert.equal((await db.query('select question1 from public.survey_responses where id=1')).rows[0].question1,4);
+assert.equal((await run({tab:'respondents'})).records.find(r=>r.response_id==='1').history.length,2);
+console.log('PASS exclusion, restore and viewer privacy');
+await db.close();
