@@ -240,3 +240,19 @@ html.dark body:not(:has(.skm-admin)) .survey-wrap .panel{background:var(--ui-sur
 html .tablet footer{padding:0;color:var(--ui-ink)}
 html .tablet .faces svg{max-width:100%;height:auto}
 html .skm-admin .mini .skm-public-link:not(:has(svg)){font-size:10px;overflow-wrap:anywhere}
+
+/* Lazy-loaded admin CSS must not replace the shared surface colors. */
+html body .skm-admin{background:var(--ui-bg);color:var(--ui-ink)}
+html body .skm-admin .skm-content :is(.skm-panel,.skm-top,.skm-card){
+ background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-edge);
+}
+html body .skm-admin .skm-content .skm-kpis .skm-featured{background:var(--ui-action);color:var(--ui-on-action)}
+html body .skm-admin .skm-content :is(input:not([type=checkbox],[type=radio]),select,textarea){
+ background:var(--ui-field);color:var(--ui-ink);border-color:var(--ui-line);
+}
+html body .skm-admin .skm-content .skm-panel[role=alert]{background:var(--ui-error);color:var(--ui-error-text)}
+html .skm-admin .collapseNav{align-self:flex-end;display:grid;place-items:center;width:38px;min-height:38px;margin-bottom:8px}
+html .admin-auth .auth-field input::placeholder{color:var(--ui-muted)}
+html.dark .skm-admin .skm-content .skm-table-scroll td[style*="background"]{color:#173b31}
+html.dark .skm-admin .skm-content .skm-card-icon svg{color:var(--ui-ink)}
+@media(max-width:850px){html .skm-admin .collapseNav{display:none}}

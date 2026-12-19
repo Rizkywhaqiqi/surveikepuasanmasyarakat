@@ -25,7 +25,17 @@ for(const [width,height] of [[390,844],[768,1024],[1024,768],[1440,900]]){
   const capture=async(name)=>{
    await page.waitForTimeout(90);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' overflow '+width+' dark='+dark);
-   if(name==='admin'||name==='viewer'){const colors=await page.locator('.skm-featured strong').evaluate(e=>[getComputedStyle(e).color,getComputedStyle(e.closest('.skm-featured')).backgroundColor]);assert.notEqual(colors[0],colors[1]);}
+   if(await page.locator('.skm-admin').count()){
+    const errors=await page.evaluate(()=>{
+      const rgb=v=>v.match(/[\d.]+/g)?.slice(0,3).map(Number);
+      const luminance=v=>rgb(v).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);
+      const ratio=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+      return [...document.querySelectorAll('.skm-top,.skm-panel,.skm-card,.skm-content input:not([type=hidden],[type=checkbox],[type=radio]),.skm-content select,.skm-content textarea')].filter(e=>e.getClientRects().length).flatMap(e=>{
+        const s=getComputedStyle(e);return ratio(s.color,s.backgroundColor)<4.5?[e.className+' '+s.color+' '+s.backgroundColor]:[];
+      });
+    });
+    assert.deepEqual(errors,[],name+' contrast '+width+' dark='+dark);
+   }
    await page.screenshot({path:'preview/polish/'+width+'-'+(dark?'dark':'light')+'-'+name+'.png'});
   };
   for(const [path] of paths){
