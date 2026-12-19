@@ -17,8 +17,8 @@ try {
   const page=await browser.newPage({viewport});const errors=[];page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(e.message));
   let role='viewer',submitted=false,modern=false;
   await page.route('**/api/logout',r=>{assert.equal(r.request().method(),'POST');role=null;return r.fulfill({json:{ok:true}})});
-  let holdSession=null,holdData=null;
-  await page.route('**/api/session',async r=>{if(holdSession)await holdSession;return role?r.fulfill({json:{role,id:'1'}}):r.fulfill({status:401,json:{error:'Silakan login'}})});
+  let holdSession=null,holdData=null,sessionCalls=0;
+  await page.route('**/api/session',async r=>{sessionCalls++;if(holdSession)await holdSession;return role?r.fulfill({json:{role,id:'1'}}):r.fulfill({status:401,json:{error:'Silakan login'}})});
   await page.route('**/api/survei/config',r=>r.fulfill({json:{...fixture,questions:modern?modernQuestions:fixture.questions,version:modern?1:0,token:'synthetic-token'}}));
   await page.route('**/api/survei',r=>{const body=r.request().postDataJSON();assert.equal(body.token,'synthetic-token');if(modern){assert.equal(body.biodata.unit,'FARMASI');assert.equal(body.biodata.age,'25');assert.equal(body.answers['2537227'],10);assert.equal(body.answers['2537228'],10);assert.equal(body.answers['2537173'],4);}else{assert.equal(body.answers['1'],4);assert.equal(body.answers['9'],4);}submitted=true;return r.fulfill({status:201,json:{ok:true}})});
   await page.route('**/api/admin/report?*',async r=>{
@@ -77,6 +77,24 @@ try {
    assert.equal(await page.getByText('99,90',{exact:true}).first().isVisible(),true);assert.equal(await page.getByRole('link',{name:'Backup Database'}).count(),0);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true,'horizontal overflow '+path);
   }
+  // SPA sidebar, report tabs, browser back and exact-route cache.
+  await page.goto(url+'/admin');await page.getByText('Total responden',{exact:true}).waitFor();
+  const sessionBefore=sessionCalls;
+  await page.evaluate(()=>{window.__skmDocument=document;window.__skmSidebar=document.querySelector('.skm-sidebar')});
+  async function clickMenu(name){
+   if(viewport.width<500)await page.getByRole('button',{name:'Buka menu'}).click();
+   await page.getByRole('navigation',{name:'Navigasi SKM'}).getByRole('link',{name,exact:true}).click();
+  }
+  const assertSameDocument=async()=>assert.equal(await page.evaluate(()=>window.__skmDocument===document&&window.__skmSidebar===document.querySelector('.skm-sidebar')),true);
+  await clickMenu('Riwayat SKM');await page.waitForURL('**/admin/history');await page.getByText('Total responden',{exact:true}).waitFor();await assertSameDocument();
+  await page.getByRole('link',{name:'Demografi',exact:true}).click();await page.waitForURL(u=>u.searchParams.get('tab')==='demography');await page.getByText('Total responden',{exact:true}).waitFor();await assertSameDocument();
+  let releaseCache;holdData=new Promise(resolve=>{releaseCache=resolve});
+  try {
+   await page.goBack();await page.waitForURL('**/admin/history');await page.getByText('Total responden',{exact:true}).waitFor();await assertSameDocument();
+   assert.equal(await page.getByRole('link',{name:'Ringkasan',exact:true}).getAttribute('aria-current'),'page');
+  }finally{holdData=null;releaseCache()}
+  assert.equal(sessionCalls,sessionBefore,'SPA navigation should not repeat session endpoint');
+  assert.equal(await page.getByRole('link',{name:'Backup Database'}).count(),0);
   await page.goto(url+'/admin/history');await page.getByRole('heading',{name:'Filter laporan'}).waitFor();assert.equal(await page.getByRole('link',{name:'Ringkasan',exact:true}).getAttribute('aria-current'),'page');
   await page.getByText('Export laporan',{exact:true}).click();await page.getByRole('button',{name:'PDF ringkas'}).waitFor();await noOverflow('export menu');await shot('export');await page.getByText('Export laporan',{exact:true}).click();
   const periodSelect=page.getByLabel('Periode',{exact:true});await periodSelect.selectOption('custom');assert.equal(await page.getByLabel('Tanggal awal',{exact:true}).isVisible(),true);assert.equal(await page.getByLabel('Bulan',{exact:true}).isVisible(),false);await page.getByLabel('Tanggal awal',{exact:true}).fill('2026-08-01');await page.getByLabel('Tanggal akhir',{exact:true}).fill('2026-07-01');await page.getByRole('button',{name:'Terapkan filter'}).click();await page.getByText('Tanggal akhir tidak boleh lebih awal dari tanggal awal.',{exact:true}).waitFor();
@@ -86,7 +104,7 @@ try {
   await page.goto(url+'/admin/forms');await page.getByText('Akses administrator diperlukan.',{exact:true}).waitFor();
   role='admin';await page.goto(url+'/admin');await page.getByText('Total responden',{exact:true}).waitFor();await shot('dashboard');
   await page.route('**/api/admin/forms',r=>r.fulfill({json:{active:0,versions:[{version:1,total:modernQuestions.length}],logs:[],drafts:[],questions:modernQuestions,biodata:fixture.biodata,draft:0}}));
-  await page.goto(url+'/admin/forms');await page.getByRole('heading',{name:'Manajemen kuesioner',exact:true}).waitFor();await page.getByRole('button',{name:'Kuesioner',exact:true}).click();await page.getByRole('button',{name:'Tambah pertanyaan',exact:true}).waitFor();await noOverflow('form builder');await shot('builder');
+  await page.evaluate(()=>{window.__skmDocument=document;window.__skmSidebar=document.querySelector('.skm-sidebar')});await clickMenu('Manajemen kuesioner');await page.waitForURL('**/admin/forms');await page.getByRole('heading',{name:'Manajemen kuesioner',exact:true}).waitFor();await assertSameDocument();await page.getByRole('button',{name:'Kuesioner',exact:true}).click();await page.getByRole('button',{name:'Tambah pertanyaan',exact:true}).waitFor();await noOverflow('form builder');await shot('builder');
   await page.goto(url+'/admin/backup');await page.getByRole('button',{name:'Unduh backup SQL'}).waitFor();await noOverflow('backup');await shot('backup');
   await page.goto(url+'/admin/monitoring');await page.getByRole('heading',{name:'Petugas monitoring'}).waitFor();await noOverflow('monitoring');await shot('monitoring');
   await page.goto(url+'/admin');await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();if(viewport.width<500)await page.getByRole('button',{name:'Buka menu'}).click();await page.getByRole('button',{name:'Keluar',exact:true}).click();await page.waitForURL('**/admin/login');assert.equal(role,null);await page.goto(url+'/admin');await page.waitForURL('**/admin/login');
