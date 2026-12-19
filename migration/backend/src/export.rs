@@ -38,6 +38,14 @@ fn period_title(p:&[Value],url:&Url)->String{
  _=>format!("Semester {} Tahun {year}",if month<=6{"I"}else{"II"})
  }
 }
+fn display_names(data:&mut Value){
+ let fields=data["fields"].clone();
+ for key in ["rows","services","units"]{
+  for r in data[key].as_array_mut().into_iter().flatten(){
+   for kind in ["unit","service_type"]{if r[kind].is_string(){r[kind]=label(&fields,kind,&r[kind]);}}
+  }
+ }
+}
 fn payload(data:&Value,format:&str,p:&[Value],url:&Url,viewer:bool)->Value{
  let legacy=data["version"]==0;
  let category=if legacy{quality(data["index"].as_f64())}else{Value::Null};
@@ -87,7 +95,8 @@ pub async fn handle(req:&Request,env:&Env)->Result<Response>{
   let cursor=if get("cursor").is_empty(){0}else{match get("cursor").parse::<i64>(){Ok(n) if n>=0=>n,_=>return fail(400,"Cursor tidak valid.")}};
   p[6]=json!(part);p[7]=json!(cursor);p[8]=json!(500);p[10]=p[12].clone();p.truncate(11);
   let raw=neon::query(&db,&host,&rows_sql(),&p).await.map_err(|_|Error::RustError("Export unavailable".into()))?;
-  let data=row(&raw).ok_or_else(||Error::RustError("Invalid export rows".into()))?;
+  let mut data=row(&raw).ok_or_else(||Error::RustError("Invalid export rows".into()))?;
+  display_names(&mut data);
   let source=data["rows"].as_array().ok_or_else(||Error::RustError("Invalid row list".into()))?;
   let questions=data["questions"].as_array().ok_or_else(||Error::RustError("Invalid questions".into()))?;
   let rows:Vec<Value>=source.iter().map(|r|if part=="feedback"{json!([r["id"],r["date"],r["unit"],r["service_type"],r["score"],r["comment"]])}else if f=="full"{json!({"id":r["id"],"date":r["date"],"unit":r["unit"],"service_type":r["service_type"],"answers":r["answers"]})}else{
@@ -102,6 +111,8 @@ pub async fn handle(req:&Request,env:&Env)->Result<Response>{
  p[6]=json!("analytics");p[7]=json!("");p[8]=json!(0);
  let mut data=neon::report(&db,&host,&p).await.map_err(|_|Error::RustError("Export unavailable".into()))?;
  report::metrics(&mut data).ok_or_else(||Error::RustError("Invalid metrics".into()))?;
+ display_names(&mut data);
+ p[5]=label(&data["fields"],"unit",&p[5]);p[12]=label(&data["fields"],"service_type",&p[12]);
  let out=payload(&data,f,&p,&url,identity.role==Role::Viewer);
  if f=="summary"{
   let mut rows=out["summary"].as_array().cloned().unwrap_or_default();rows.push(json!([]));rows.extend(out["elements"].as_array().cloned().unwrap_or_default());

@@ -19,6 +19,7 @@ function Face({i}:{i:number}){
 export default function Survey({version,questions,token,biodata}:{version:number,questions:Question[],token:string,biodata:BioField[]}){
  const old=version===0, root=useRef<HTMLDivElement>(null), heading=useRef<HTMLHeadingElement>(null)
  const [step,S]=useState(new URLSearchParams(location.search).has("start")?(version===0?0:-1):-2),[anonymous,mode]=useState(false),[large,L]=useState(false)
+ const [warning,W]=useState(false)
  const [full,F]=useState(false),[busy,B]=useState(false),[error,E]=useState(''),[done,T]=useState(false)
  const [answers,A]=useState<Record<string,string|number>>({})
  const fields=anonymousFields(old?historical:biodata,anonymous).filter(f=>f.visible).map(f=>!old&&!anonymous&&['name','email','phone'].includes(f.key)?{...f,required:true}:f).sort((a,b)=>(order.includes(a.key)?order.indexOf(a.key):99)-(order.includes(b.key)?order.indexOf(b.key):99))
@@ -36,11 +37,11 @@ export default function Survey({version,questions,token,biodata}:{version:number
    const sync=()=>F(!!document.fullscreenElement)
    const reset=()=>location.replace(location.href)
    const restore=(e:PageTransitionEvent)=>{if(e.persisted)reset()}
-   let idle:number
-   const touch=()=>{clearTimeout(idle);idle=window.setTimeout(()=>{if(!sending.current)reset();else touch()},600000)}
+   let idle:number,warn:number
+   const touch=()=>{W(false);clearTimeout(idle);clearTimeout(warn);warn=window.setTimeout(()=>W(true),540000);idle=window.setTimeout(()=>{if(!sending.current)reset();else touch()},600000)}
    document.addEventListener('fullscreenchange',sync);window.addEventListener('pageshow',restore)
    window.addEventListener('pointerdown',touch);window.addEventListener('keydown',touch);touch()
-   return ()=>{clearTimeout(idle);document.removeEventListener('fullscreenchange',sync);window.removeEventListener('pageshow',restore);window.removeEventListener('pointerdown',touch);window.removeEventListener('keydown',touch)}
+   return ()=>{clearTimeout(warn);clearTimeout(idle);document.removeEventListener('fullscreenchange',sync);window.removeEventListener('pageshow',restore);window.removeEventListener('pointerdown',touch);window.removeEventListener('keydown',touch)}
  },[])
  const pick=(value:number)=>{
   if(busy||timer.current!==undefined)return
@@ -72,6 +73,7 @@ export default function Survey({version,questions,token,biodata}:{version:number
  <header><div className="brand"><img width="36" src="/logo-kayong-utara.webp" alt=""/>RSUD Sultan Muhammad Jamaludin I</div>
  <button aria-label="Teks besar" aria-pressed={large} onClick={()=>L(!large)}>Aa</button>
  <button aria-label="Layar penuh" onClick={async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(full)F(false);else await root.current!.requestFullscreen()}catch{F(!full)}}}>{full?<Minimize/>:<Maximize/>}</button></header>
+  {warning&&step>=0&&!done&&!busy&&<div role="alert" style={{background:'#fff2bb',padding:16,textAlign:'center'}}>Sesi akan dihapus setelah 10 menit tanpa aktivitas. Sentuh layar untuk melanjutkan.</div>}
  {done?<section><CheckCircle size={88}/><h1>Terima kasih!</h1><p>Jawaban Anda telah tersimpan.</p><button className="go" onClick={()=>location.replace(location.href)}>Mulai Survei Baru</button></section>:
  <section>
  {step>=0&&<><b>{q?'Pertanyaan '+(step-pages+1)+' dari '+questions.length+' · '+q.group:'Informasi · '+(step+1)+' dari '+pages}</b>

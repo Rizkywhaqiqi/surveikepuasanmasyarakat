@@ -3,15 +3,22 @@ WITH bounds AS (
  SELECT $1::text AS basis,(now() AT TIME ZONE 'Asia/Pontianak')::date AS today,
  date_trunc('week',now() AT TIME ZONE 'Asia/Pontianak')::date AS week,
  date_trunc('month',now() AT TIME ZONE 'Asia/Pontianak')::date AS month
+), names AS MATERIALIZED (
+ SELECT version,f->>'key' kind,jsonb_object_agg(o->>'value',o->>'label') labels
+ FROM skm.form_versions CROSS JOIN LATERAL jsonb_array_elements(biodata) f
+ CROSS JOIN LATERAL jsonb_array_elements(f->'options') o
+ WHERE f->>'key' IN ('unit','service_type') AND o->>'value' IS NOT NULL GROUP BY 1,2
 ), entries AS MATERIALIZED (
  SELECT 0 AS version,s.id::text AS id,s.submitted_at AS submitted_at,r.survey_date AS service_date,
  r.survey_purpose AS unit,NULL::text AS service_type,s.additional_comments AS comment
  FROM public.survey_responses s JOIN public.respondents r ON r.id=s.respondent_id
  UNION ALL
- SELECT f.version,s.id::text,s.created_at,s.service_date,s.service_unit,s.biodata->>'service_type',
+ SELECT f.version,s.id::text,s.created_at,s.service_date,coalesce(u.labels->>s.service_unit,s.service_unit),coalesce(t.labels->>(s.biodata->>'service_type'),s.biodata->>'service_type'),
  (SELECT string_agg(e.value,E'\n' ORDER BY e.key) FROM jsonb_each_text(s.answers) e
  WHERE EXISTS(SELECT 1 FROM jsonb_array_elements(f.questions) q WHERE q->>'code'=e.key AND q->>'type'='text'))
  FROM skm.submissions s JOIN skm.form_versions f ON s.format_version='skm-v'||f.version::text OR (f.version=1 AND s.format_version='farmasi-v1')
+ LEFT JOIN names u ON u.version=f.version AND u.kind='unit'
+ LEFT JOIN names t ON t.version=f.version AND t.kind='service_type'
 ), activity AS MATERIALIZED (
  SELECT e.*, CASE WHEN b.basis='service' THEN service_date ELSE (submitted_at AT TIME ZONE 'Asia/Pontianak')::date END AS day
  FROM entries e CROSS JOIN bounds b

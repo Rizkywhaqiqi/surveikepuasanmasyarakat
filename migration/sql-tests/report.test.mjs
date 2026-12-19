@@ -82,6 +82,7 @@ const review=async state=>db.exec("SELECT skm.review_response(0,1,'validity','"+
 const before=await run();
 await review('excluded');
 assert.equal((await run()).valid,before.valid-1);
+assert.equal((await run({tab:'analytics'})).distribution['1'].answered,dist.distribution['1'].answered-1);
 assert(!JSON.stringify(await run({tab:'respondents',admin:false})).includes('PRIVATE'));
 await review('valid');
 assert.equal((await run()).valid,before.valid);

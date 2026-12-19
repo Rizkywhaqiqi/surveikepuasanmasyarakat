@@ -39,3 +39,5 @@ jobs:
           npm ci --prefix migration/sql-tests
           node migration/sql-tests/management.test.mjs
           node migration/sql-tests/report.test.mjs
+          node migration/sql-tests/edit-form-version.test.mjs
+          node migration/sql-tests/modern-submission.test.mjs

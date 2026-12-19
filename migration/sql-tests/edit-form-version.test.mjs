@@ -23,17 +23,18 @@ INSERT INTO skm.activation(version,effective_at,actor) VALUES (2,now()-interval 
 INSERT INTO skm.submission_receipts VALUES(6);
 INSERT INTO skm.submissions VALUES('skm-v7');`);
 await db.exec(migration);
+await db.exec(await readFile(new URL('../../database/015_lock_scheduled_forms.sql',import.meta.url),'utf8'));
 await db.exec('SET ROLE skm_v2_prod_manage_rw');
 const get=async(edit=null)=>JSON.parse(Object.values((await db.query(forms,[null,null,q,b,edit])).rows[0])[0]);
 const a=await get(1);
 assert.equal(a.active,5);assert.equal(a.edit_version,1);
-assert.deepEqual(a.versions.map(v=>[v.version,v.editable]),[[1,true],[2,false],[3,true],[4,false],[5,false],[6,false],[7,false]]);
+assert.deepEqual(a.versions.map(v=>[v.version,v.editable]),[[1,true],[2,false],[3,false],[4,false],[5,false],[6,false],[7,false]]);
 const save=async(v,rev,questions=q2)=>Object.values((await db.query('SELECT skm.edit_unused_form_version($1,$2::jsonb,$3::jsonb,$4)',[v,questions,b,rev])).rows[0])[0];
 assert.equal(await save(1,a.revision),'1');assert.equal((await get(1)).questions[0].text,'Perubahan');
 assert.equal(await save(1,a.revision),null,'stale revision rejected');
-const scheduled=await get(3);assert.equal(await save(3,scheduled.revision),'3');
+assert.equal((await get(3)).edit_version,null);
 assert.equal((await get(3)).versions.find(v=>v.version===3).scheduled,true);
-for(const v of [0,2,4,5,6,7,999]){assert.equal((await get(v)).edit_version,null);const revision=(await db.query('SELECT md5(jsonb_build_array(questions,biodata)::text) r FROM skm.form_versions WHERE version=$1',[v])).rows[0]?.r??'0'.repeat(32);assert.equal(await save(v,revision),null);}
+for(const v of [0,2,3,4,5,6,7,999]){assert.equal((await get(v)).edit_version,null);const revision=(await db.query('SELECT md5(jsonb_build_array(questions,biodata)::text) r FROM skm.form_versions WHERE version=$1',[v])).rows[0]?.r??'0'.repeat(32);assert.equal(await save(v,revision),null);}
 await assert.rejects(()=>db.query('UPDATE skm.form_versions SET questions=$1::jsonb WHERE version=2',[q2]));
 const old=(await get(1)).revision;
 await db.exec("INSERT INTO skm.activation(version,effective_at,actor) VALUES (1,now(),'a')");
@@ -41,5 +42,5 @@ assert.equal(await save(1,old),null,'activated during edit rejected');
 await db.exec('RESET ROLE; SET ROLE viewer_readonly');
 await assert.rejects(()=>db.query("SELECT skm.form_version_editable(1)"));
 await assert.rejects(()=>db.query("SELECT skm.edit_unused_form_version(1,'[]','[]','x')"));
-console.log('PASS unused and scheduled edit, immutable active/historical/receipt versions, schedule grace period, stale revision, management-only function, no table UPDATE');
+console.log('PASS unused edit and scheduled lock, immutable active/historical/receipt versions, schedule grace period, stale revision, management-only function, no table UPDATE');
 await db.close();

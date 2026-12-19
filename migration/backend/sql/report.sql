@@ -80,8 +80,8 @@ WITH cfg AS (
  day DESC NULLS LAST,final_set.response_id DESC LIMIT CASE WHEN $7='overview' THEN 5 ELSE $15::int END OFFSET $9::int
 ), rating_counts AS (
  SELECT e.key AS code,(e.value#>>'{}')::numeric AS rating,count(*) AS n
- FROM filtered s CROSS JOIN LATERAL jsonb_each(s.answers) e
- WHERE $7::text IN ('analytics','overview') AND jsonb_typeof(e.value)='number'
+ FROM scored s CROSS JOIN LATERAL jsonb_each(s.answers) e
+ WHERE NOT s.excluded AND $7::text IN ('analytics','overview') AND jsonb_typeof(e.value)='number'
  GROUP BY 1,2
 ), distribution AS (
  SELECT q->>'code' AS code,jsonb_agg(coalesce(c.n,0) ORDER BY r) AS counts,
