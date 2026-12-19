@@ -70,7 +70,7 @@ fn normalize(fields:&Value,raw:&Value)->Option<Map<String,Value>>{
    if t=="date"&&!valid_date(s){return None}
    if t=="email"&&!email(s){return None}
    if t=="number"&&number(s).is_none(){return None}
-   if k=="age"&&!number(s).is_some_and(|n|n.fract()==0.0&&(0.0..=120.0).contains(&n)){return None}
+   if k=="age"&&!number(s).is_some_and(|n|n.fract()==0.0&&(1.0..=200.0).contains(&n)){return None}
    if k=="phone"&&len(s)>40{return None}
   }
   out.insert(k.to_owned(),v.clone());
@@ -88,7 +88,7 @@ pub fn parameters(input:&Value,id:&str,version:u32,questions:&Value,fields:&Valu
  };
  let mut dis=Vec::new();
  if let Some(v)=bio.get("disability"){for x in v.as_array().ok_or(err)?{dis.push(x.as_str().and_then(|s|s.parse::<u32>().ok()).filter(|n|(1..=4).contains(n)).ok_or(err)?.to_string());}}
- Ok(vec![json!(id),json!(version),opt("name"),opt("email"),opt("phone"),opt("service_date"),numeric("age",120.0,0.0).ok_or(err)?,numeric("education",8.0,1.0).ok_or(err)?,numeric("occupation",11.0,1.0).ok_or(err)?,json!(format!("{{{}}}",dis.join(","))),json!(answers.to_string()),json!(format!("skm-v{version}")),opt("unit"),json!(Value::Object(bio).to_string()),json!(stored_questions),stored_fields.map_or(Value::Null,|s|json!(s))])
+ Ok(vec![json!(id),json!(version),opt("name"),opt("email"),opt("phone"),opt("service_date"),numeric("age",200.0,1.0).ok_or(err)?,numeric("education",8.0,1.0).ok_or(err)?,numeric("occupation",11.0,1.0).ok_or(err)?,json!(format!("{{{}}}",dis.join(","))),json!(answers.to_string()),json!(format!("skm-v{version}")),opt("unit"),json!(Value::Object(bio).to_string()),json!(stored_questions),stored_fields.map_or(Value::Null,|s|json!(s))])
 }
 #[cfg(test)]
 mod tests{
@@ -99,6 +99,7 @@ mod tests{
  fn params(p:&Value,f:&Value)->Result<Vec<Value>,&'static str>{parameters(p,"00000000-0000-4000-8000-000000000001",2,&q(),f,"[]",None)}
  #[test]fn config_core_and_options(){let f=defaults();assert!(validate_fields(&f));let mut bad=f.clone();bad[0]["required"]=json!(false);assert!(!validate_fields(&bad));let mut bad=f.clone();bad[0]["options"][1]["value"]=bad[0]["options"][0]["value"].clone();assert!(!validate_fields(&bad));}
  #[test]fn modern_parameter_mapping(){let p=params(&sample(),&defaults()).unwrap();assert_eq!(p.len(),16);assert_eq!(p[9],"{1,4}");assert_eq!(p[11],"skm-v2");assert_eq!(p[6],23);assert!(!p[13].as_str().unwrap().contains("unknown"));}
- #[test]fn invalid_dynamic_values(){for (k,v) in [("age",json!("121")),("email",json!("bad")),("disability",json!(["1","1"])),("service_date",json!("2025-02-29")),("unit",json!("x")),("education",json!("9"))]{let mut p=sample();p["biodata"][k]=v;assert!(params(&p,&defaults()).is_err(),"{k}");}}
+ #[test]fn invalid_dynamic_values(){for (k,v) in [("age",json!("201")),("age",json!("0")),("email",json!("bad")),("disability",json!(["1","1"])),("service_date",json!("2025-02-29")),("unit",json!("x")),("education",json!("9"))]{let mut p=sample();p["biodata"][k]=v;assert!(params(&p,&defaults()).is_err(),"{k}");}}
+ #[test]fn age_boundaries(){for age in ["1","121","200"]{let mut p=sample();p["biodata"]["age"]=json!(age);assert_eq!(params(&p,&defaults()).unwrap()[6],age.parse::<i32>().unwrap());}}
  #[test]fn hidden_and_optional_fields(){let mut f=defaults();f[2]["visible"]=json!(false);let p=params(&sample(),&f).unwrap();assert!(p[6].is_null());assert!(!p[13].as_str().unwrap().contains("\"age\""));}
 }

@@ -34,7 +34,7 @@ pub fn parameters(input:&Value, token_id:&str)->Result<Vec<Value>, &'static str>
     let invalid="Periksa biodata";
     let unit=choice(input,"unit",UNITS).ok_or(invalid)?;
     let date=input["service_date"].as_str().filter(|s|valid_date(s)).ok_or(invalid)?;
-    let age=integer(&input["age"],0.0,120.0).ok_or(invalid)?;
+    let age=integer(&input["age"],1.0,200.0).ok_or(invalid)?;
     let gender=choice(input,"gender",&["laki-laki","perempuan"]).ok_or(invalid)?;
     let education=choice(input,"education",EDUCATION).ok_or(invalid)?;
     let address=choice(input,"address",ADDRESSES).ok_or(invalid)?;
@@ -67,10 +67,11 @@ mod tests {
         assert_eq!(params[17],"Oke");
     }
     #[test] fn validates_biodata_and_calendar(){
-        for (k,v) in [("age",json!(121)),("unit",json!("unknown")),("gender",json!("unknown")),
+        for (k,v) in [("age",json!(201)),("age",json!(0)),("unit",json!("unknown")),("gender",json!("unknown")),
                       ("service_date",json!("2026-02-29")),("education",json!("unknown")),("disability",json!([5]))] {
             let mut p=payload();p[k]=v;assert!(parameters(&p,ID).is_err(),"{k}");
         }
+        for age in [1,121,200]{let mut p=payload();p["age"]=json!(age);assert_eq!(parameters(&p,ID).unwrap()[3],age);}
         assert!(valid_date("2000-02-29"));assert!(!valid_date("1900-02-29"));
         assert!(!valid_date("0000-01-01"));assert!(!valid_date("2026-04-31"));
     }
