@@ -64,6 +64,7 @@ jobs:
             cargo install wasm-bindgen-cli --locked --version "$v"
           fi
           bash migration/backend/build.sh
+          node migration/backend/config-concurrency.mjs
           npm ci
           npm ci --prefix migration/frontend
           npm run build --prefix migration/frontend

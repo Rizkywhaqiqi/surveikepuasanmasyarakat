@@ -20,17 +20,33 @@ initLean({module:leanModule});
 const configBody = JSON.stringify({query:config_query(),params:[]});
 const headers = {'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
 const unavailable = () => Response.json({error:'Kuesioner belum dapat dimuat. Coba lagi.'},{status:503,headers});
+// Share only a pending public read in the same isolate. Never share a
+// response stream or form token. Discard immediately when the read settles.
+let pending;
+async function readConfig(env) {
+    const connection = env.PILOT_DATABASE_URL;
+    const u = new URL(connection);
+    const host = u.hostname;
+    if (!['postgres:','postgresql:'].includes(u.protocol) || host !== env.PILOT_DATABASE_HOST || !host.startsWith('ep-') || !host.endsWith('.neon.tech') || u.pathname !== '/dbsurvei' || !u.username || !u.password || (u.port && u.port !== '5432') || u.hash || !u.searchParams.getAll('sslmode').some(v=>v==='require'||v==='verify-full')) throw new Error('config unavailable');
+    const response = await globalThis.fetch('https://api.'+host.slice(host.indexOf('.')+1)+'/sql', {method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),headers:{'Content-Type':'application/json','Neon-Connection-String':connection,'Neon-Raw-Text-Output':'true','Neon-Array-Mode':'true'},body:configBody});
+    if (response.status!==200) throw new Error('config unavailable');
+    return await response.text();
+}
+async function currentConfig(env) {
+  if (pending && pending.env===env && Date.now()-pending.started<750) {
+    try { return await pending.text; }
+    catch { return readConfig(env); }
+  }
+  const job = {env, started:Date.now(), text:readConfig(env)};
+  pending=job;
+  try { return await job.text; }
+  finally { if (pending===job) pending=undefined; }
+}
 async function config(request, env) {
   try {
     const key = request.headers.get('cf-connecting-ip') ?? 'unknown';
     if (!(await env.CONFIG_LIMITER.limit({key})).success) return Response.json({error:'Terlalu banyak permintaan. Coba lagi sebentar.'},{status:429,headers});
-    const connection = env.PILOT_DATABASE_URL;
-    const u = new URL(connection);
-    const host = u.hostname;
-    if (!['postgres:','postgresql:'].includes(u.protocol) || host !== env.PILOT_DATABASE_HOST || !host.startsWith('ep-') || !host.endsWith('.neon.tech') || u.pathname !== '/dbsurvei' || !u.username || !u.password || (u.port && u.port !== '5432') || u.hash || !u.searchParams.getAll('sslmode').some(v=>v==='require'||v==='verify-full')) return unavailable();
-    const response = await globalThis.fetch('https://api.'+host.slice(host.indexOf('.')+1)+'/sql', {method:'POST',redirect:'error',headers:{'Content-Type':'application/json','Neon-Connection-String':connection,'Neon-Raw-Text-Output':'true','Neon-Array-Mode':'true'},body:configBody});
-    if (response.status!==200) return unavailable();
-    const body = render_config(await response.text(),env.PILOT_SESSION_SECRET,env.PILOT_ENABLE_MODERN==='1',crypto.randomUUID(),BigInt(Math.floor(Date.now()/1000)));
+    const body = render_config(await currentConfig(env),env.PILOT_SESSION_SECRET,env.PILOT_ENABLE_MODERN==='1',crypto.randomUUID(),BigInt(Math.floor(Date.now()/1000)));
     return new Response(body,{headers:{...headers,'Content-Type':'application/json'}});
   } catch(e) {
     if (e==='modern-disabled') return Response.json({error:'Versi modern belum tersedia pada pilot.'},{status:503,headers});
