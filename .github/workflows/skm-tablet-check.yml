@@ -41,3 +41,41 @@ jobs:
           node migration/sql-tests/report.test.mjs
           node migration/sql-tests/edit-form-version.test.mjs
           node migration/sql-tests/modern-submission.test.mjs
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compile locked Rust and build static assets
+        run: |
+          set -euo pipefail
+          rustup target add wasm32-unknown-unknown
+          v=0.2.130
+          tool="wasm-bindgen-$v-x86_64-unknown-linux-musl"
+          if curl -fsSL --retry 2 "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$v/$tool.tar.gz" -o /tmp/bindgen.tar.gz; then
+            tar xzf /tmp/bindgen.tar.gz -C /tmp "$tool/wasm-bindgen"
+            export PATH="/tmp/$tool:$PATH"
+          else
+            cargo install wasm-bindgen-cli --locked --version "$v"
+          fi
+          bash migration/backend/build.sh
+          npm ci
+          npm ci --prefix migration/frontend
+          npm run build --prefix migration/frontend
+          mkdir -p release/worker
+          cp migration/backend/build/worker/{shim.mjs,index.js,index_bg.wasm,lean.js,lean_bg.wasm} release/worker/
+          cp -r migration/frontend/dist release/
+          cd release
+          find dist worker -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skm-worker
+          path: release/
+          retention-days: 3
+          if-no-files-found: error
