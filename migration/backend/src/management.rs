@@ -4,6 +4,7 @@ use serde_json::{Value,json};
 use crate::{auth,session::Role,neon,json_status,form_config,modern_submission};
 const LEGACY:&str=include_str!("../fixtures/legacy-config.json");
 const FORMS:&str=include_str!("../sql/admin-forms.sql");
+const EDIT:&str="SELECT skm.edit_unused_form_version($1::int,$2::jsonb,$3::jsonb,$4::text)";
 const SAVE:&str=include_str!("../sql/admin-save-draft.sql");
 const PUBLISH:&str=include_str!("../sql/admin-publish.sql");
 const ACTIVATE:&str=include_str!("../sql/admin-activate.sql");
@@ -50,7 +51,8 @@ pub async fn handle(req:Request,env:&Env,path:&str)->Result<Response>{
    let url=req.url()?;let p:std::collections::HashMap<_,_>=url.query_pairs().into_owned().collect();
    let draft=p.get("draft").and_then(|s|s.parse::<i32>().ok()).filter(|v|*v>0);
    let copy=p.get("copy").and_then(|s|s.parse::<i32>().ok()).filter(|v|*v>=0);
-   query(&db,&host,FORMS,&[json!(draft),json!(copy),json!(legacy["questions"].to_string()),json!(legacy["biodata"].to_string())]).await?
+   let edit=p.get("edit").and_then(|s|s.parse::<i32>().ok()).filter(|v|*v>=0);
+   query(&db,&host,FORMS,&[json!(draft),json!(copy),json!(legacy["questions"].to_string()),json!(legacy["biodata"].to_string()),json!(edit)]).await?
   }else if path=="/api/admin/monitoring"{query(&db,&host,MONITOR_READ,&[]).await?}else{return fail(405,"Metode tidak didukung.")};
   return match value(&raw){Some(v)=>json_status(v,200),None=>fail(503,"Data belum tersedia.")}
  }
@@ -80,6 +82,11 @@ pub async fn handle(req:Request,env:&Env,path:&str)->Result<Response>{
  ("/api/admin/forms","save")=>{
  let Some(id)=valid_id(&body["draft"],true)else{return fail(400,"Draft tidak valid.")};if !config_valid(&body["questions"],&body["biodata"]){return fail(400,"Periksa konfigurasi pertanyaan dan biodata.")}
  (SAVE,vec![json!(id),json!(body["questions"].to_string()),json!(body["biodata"].to_string())])},
+ ("/api/admin/forms","edit")=>{
+ let Some(id)=valid_id(&body["version"],false)else{return fail(400,"Versi tidak valid.")};
+ let Some(revision)=body["revision"].as_str().filter(|s|s.len()==32&&s.bytes().all(|b|b.is_ascii_hexdigit()))else{return fail(400,"Revisi tidak valid.")};
+ if !config_valid(&body["questions"],&body["biodata"]){return fail(400,"Periksa konfigurasi pertanyaan dan biodata.")}
+ (EDIT,vec![json!(id),json!(body["questions"].to_string()),json!(body["biodata"].to_string()),json!(revision)])},
  ("/api/admin/forms","publish")=>{
  let Some(id)=valid_id(&body["draft"],false)else{return fail(400,"Draft tidak valid.")};
  let raw=query(&db,&host,DRAFT_READ,&[json!(id),json!(legacy["biodata"].to_string())]).await?;
@@ -100,10 +107,11 @@ pub async fn handle(req:Request,env:&Env,path:&str)->Result<Response>{
  let lock=if sql==ACTIVATE{include_str!("../sql/admin-activation-lock.sql")}else{"SELECT pg_advisory_xact_lock(20261218, 1)"};
  neon::locked_query(&db,&host,lock,sql,&params).await.map_err(|_|Error::RustError("Database transaction unavailable".into()))?
  }else{query(&db,&host,sql,&params).await?};
- match result_id(&raw){Some(id)=>json_status(json!({"ok":true,"id":id}),200),None=>fail(409,"Data berubah atau tidak ditemukan. Muat ulang halaman.")}
+ match result_id(&raw){Some(id)=>json_status(json!({"ok":true,"id":id}),200),None=>fail(409,if action=="edit"{"Versi terkunci atau telah diubah administrator lain. Muat ulang halaman."}else{"Data berubah atau tidak ditemukan. Muat ulang halaman."})}
 }
 #[cfg(test)]mod tests{
  use super::*;
  #[test]fn only_allowlisted_tables(){assert!(backup_cursor("public.admin",&Value::Null).is_none());assert!(backup_cursor("public.respondents",&json!("1 OR 1=1")).is_none());assert!(backup_cursor("skm.submissions",&json!("9223372036854775808")).is_none());assert!(backup_cursor("skm.submission_receipts",&json!("00000000-0000-4000-8000-000000000001")).is_some());}
  #[test]fn schedule_format(){assert!(schedule(&json!({"date":"2027-02-29","time":"00:00"})).is_none());assert!(schedule(&json!({"date":"2027-01-01","time":"24:00"})).is_none());assert_eq!(schedule(&json!({"date":"2027-01-01","time":"00:00"})).unwrap(),"2027-01-01T00:00:00+07:00");}
 }
+

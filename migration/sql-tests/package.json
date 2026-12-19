@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node legacy-submission.test.mjs && node modern-submission.test.mjs && node auth.test.mjs && node report.test.mjs && node management.test.mjs"
+    "test": "node legacy-submission.test.mjs && node modern-submission.test.mjs && node auth.test.mjs && node report.test.mjs && node management.test.mjs && node edit-form-version.test.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3"
   }
 }
+
