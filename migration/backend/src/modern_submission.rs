@@ -100,7 +100,8 @@ pub fn parameters(input:&Value,id:&str,version:u32,questions:&Value,fields:&Valu
  };
  let mut dis=Vec::new();
  if let Some(v)=bio.get("disability"){for x in v.as_array().ok_or(err)?{dis.push(x.as_str().and_then(|s|s.parse::<u32>().ok()).filter(|n|(1..=4).contains(n)).ok_or(err)?.to_string());}}
- Ok(vec![json!(id),json!(version),opt("name"),opt("email"),opt("phone"),opt("service_date"),numeric("age",120.0,1.0).ok_or(err)?,numeric("education",8.0,1.0).ok_or(err)?,numeric("occupation",11.0,1.0).ok_or(err)?,json!(format!("{{{}}}",dis.join(","))),json!(answers.to_string()),json!(format!("skm-v{version}")),opt("unit"),json!(Value::Object(bio).to_string()),json!(stored_questions),stored_fields.map_or(Value::Null,|s|json!(s))])
+ let mut stored=bio.clone();stored.insert("_anonymous".into(),json!(anonymous));
+ Ok(vec![json!(id),json!(version),opt("name"),opt("email"),opt("phone"),opt("service_date"),numeric("age",120.0,1.0).ok_or(err)?,numeric("education",8.0,1.0).ok_or(err)?,numeric("occupation",11.0,1.0).ok_or(err)?,json!(format!("{{{}}}",dis.join(","))),json!(answers.to_string()),json!(format!("skm-v{version}")),opt("unit"),json!(Value::Object(stored).to_string()),json!(stored_questions),stored_fields.map_or(Value::Null,|s|json!(s))])
 }
 #[cfg(test)]
 mod tests{

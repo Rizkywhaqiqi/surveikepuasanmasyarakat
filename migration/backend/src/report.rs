@@ -34,9 +34,10 @@ pub(crate) fn params(url:&Url,today:&str)->Option<Vec<Value>>{
  let version=if get("version").is_empty(){None}else{Some(get("version").parse::<i32>().ok().filter(|v|*v>=0)?)};
  let section=match get("tab"){""|"overview"=>"overview","analytics"=>"analytics","demography"=>"demography","elements"=>"analytics","units"=>"units","report"=>"report","respondents"=>"respondents","feedback"=>"feedback",_=>return None};
  let page=if get("page").is_empty(){1}else{get("page").parse::<u32>().ok().filter(|p|(1..=100000).contains(p))?};
+ let size=match get("size"){"100"=>100u32,"50"=>50,_=>25};
  let snapshot=if get("snapshot").is_empty(){None}else{Some(get("snapshot").parse::<i64>().ok().filter(|n|*n>=0)?.to_string())};
  let legacy:Value=serde_json::from_str(LEGACY).ok()?;
- Some(vec![json!(version),json!(legacy["questions"].to_string()),json!(legacy["biodata"].to_string()),json!(start),json!(end),json!(get("unit").chars().take(150).collect::<String>()),json!(section),json!(get("q").trim().chars().take(150).collect::<String>()),json!((page-1)*15),json!(snapshot),json!(if matches!(get("sort"),"id"|"unit"|"age"|"education"|"occupation"|"score"){get("sort")}else{"date"}),json!(if get("dir")=="asc"{"asc"}else{"desc"}),json!(get("service_type").chars().take(150).collect::<String>()),json!(if matches!(get("status"),"new"|"progress"|"done"){get("status")}else{""})])
+ Some(vec![json!(version),json!(legacy["questions"].to_string()),json!(legacy["biodata"].to_string()),json!(start),json!(end),json!(get("unit").chars().take(150).collect::<String>()),json!(section),json!(get("q").trim().chars().take(150).collect::<String>()),json!((page-1)*size),json!(snapshot),json!(if matches!(get("sort"),"id"|"unit"|"age"|"education"|"occupation"|"score"){get("sort")}else{"date"}),json!(if get("dir")=="asc"{"asc"}else{"desc"}),json!(get("service_type").chars().take(150).collect::<String>()),json!(if matches!(get("status"),"new"|"progress"|"done"){get("status")}else{""}),json!(size),json!(false),json!(get("privacy")),json!(get("category"))])
 }
 pub(crate) fn metrics(data:&mut Value)->Option<()>{
  let legacy=data["version"].as_u64()?==0;
@@ -49,6 +50,15 @@ pub(crate) fn metrics(data:&mut Value)->Option<()>{
   let name=if legacy{*NAMES.get(code.parse::<usize>().ok()?.checked_sub(1)?)?}else{group};
   if let Some(g)=groups.iter_mut().find(|g|g.0==name){g.1.push(code.into())}else{groups.push((name.into(),vec![code.into()]))}
  }
+ // Include configured units without submissions when reporting across all units.
+ if data["unscoped"]==true {
+  let options=data["fields"].as_array().and_then(|fs|fs.iter().find(|f|f["key"]=="unit")).map(|f|f["options"].clone()).unwrap_or(Value::Null);
+  if let Some(rows)=data["units"].as_array_mut(){
+   for o in options.as_array().into_iter().flatten(){
+    if !rows.iter().any(|r|r["unit"]==o["value"]){rows.push(json!({"unit":o["value"],"total":0,"valid":0,"means":{}}));}
+   }
+  }
+ }
  let elements:Vec<Value>=groups.iter().map(|(name,codes)|{
  let mean=codes.iter().try_fold(0.0,|sum,k|Some(sum+data["means"][k].as_f64()?)).map(|n|n/codes.len() as f64);
  json!({"name":name,"mean":mean,"converted":mean.map(|m|m*25.0)})
@@ -58,7 +68,7 @@ pub(crate) fn metrics(data:&mut Value)->Option<()>{
  for kind in ["units","services"]{if let Some(units)=data[kind].as_array_mut(){
   for unit in units{
    let means:Vec<Option<f64>>=groups.iter().map(|(_,codes)|codes.iter().try_fold(0.0,|sum,k|Some(sum+unit["means"][k].as_f64()?)).map(|n|n/codes.len() as f64)).collect();
-   unit["index"]=json!(scoring::index_from_element_means(&means,legacy));if let Some(o)=unit.as_object_mut(){o.remove("means");}
+   unit["elements"]=json!(means);unit["index"]=json!(scoring::index_from_element_means(&means,legacy));if let Some(o)=unit.as_object_mut(){o.remove("means");}
   }
  }
  }
@@ -82,8 +92,9 @@ pub async fn handle(req:&Request,env:&Env)->Result<Response>{
  let key=req.headers().get("cf-connecting-ip")?.unwrap_or_else(||"unknown".into());
  if !limiter.limit(key).await?.success{return json_status(json!({"error":"Terlalu banyak permintaan."}),429)}
  let date=js_sys_date();
- let Some(p)=params(&req.url()?,&date)else{return json_status(json!({"error":"Filter tidak valid."}),400)};
+ let Some(mut p)=params(&req.url()?,&date)else{return json_status(json!({"error":"Filter tidak valid."}),400)};
  let db=env.secret("PILOT_REPORT_DATABASE_URL")?.to_string();let host=env.var("PILOT_DATABASE_HOST")?.to_string();
+ p[15]=json!(identity.role==crate::session::Role::Admin);
  let mut data=neon::report(&db,&host,&p).await.map_err(|_|Error::RustError("Pilot report unavailable".into()))?;
  if identity.role==crate::session::Role::Viewer{if let Some(rows)=data["demography"].as_array_mut(){rows.retain(|r|r["kind"]!="address")}if let Some(rows)=data["records"].as_array_mut(){for r in rows{if let Some(o)=r.as_object_mut(){o.remove("followup_note");}}}}
  metrics(&mut data).ok_or_else(||Error::RustError("Invalid pilot report".into()))?;

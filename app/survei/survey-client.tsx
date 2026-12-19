@@ -1,15 +1,94 @@
 'use client';
-import {useState,useRef,useEffect} from 'react';import {Frown,Meh,Smile,Laugh,Maximize,Minimize,ArrowRight,ArrowLeft,CheckCircle} from 'lucide-react';import type {Question} from '@/lib/forms';import {validateBio,todayWib,anonymousFields,withoutIdentity,type BioField,type BioValue} from '@/lib/biodata';import BioFields,{AgeSelect} from './bio-fields';
+import {useState,useRef,useEffect} from 'react';import {UserRound,EyeOff,Maximize,Minimize,ArrowRight,ArrowLeft,CheckCircle} from 'lucide-react';import type {Question} from '@/lib/forms';import {validateBio,todayWib,anonymousFields,withoutIdentity,type BioField,type BioValue} from '@/lib/biodata';import BioFields,{AgeSelect} from './bio-fields';
 const units=["RANAP BEDAH ANAK","RANAP PENYAKIT DALAM","NIFAS","VK","RADIOLOGI","RAWAT JALAN","FARMASI"];
 const oldEdu=['SD/MI','SMP/MTs/sederajat','SMA/SMK/sederajat','D1/D3','D4/S1','S2 atau lebih'],oldJobs=['PNS','TNI/POLRI','Pegawai Swasta','Wirausaha/Swasta','Pelajar/Mahasiswa','Lainnya'],addresses=['Kepulauan Karimata','Pulau Maya','Seponti','Simpang Hilir','Sukadana','Teluk Batang','Luar Kota'];
-const edu=['Tidak Sekolah','SD/Sederajat','SMP/Sederajat','SMA/Sederajat','D1/D2/D3','D4/S1','S2','S3'],jobs=['ASN (PNS/PPPK)','TNI/POLRI','SWASTA','WIRASWASTA','Ibu Rumah Tangga','Pelajar/Mahasiswa','Petani/Nelayan','Pekerja Lepas/Freelance','Pensiunan','Tidak Bekerja','Lain-lain'];
-const faces=[Frown,Meh,Smile,Laugh],labels=['Tidak Baik','Kurang Baik','Baik','Sangat Baik'],colors=['#a52b2b','#9b5513','#456d2b','#12665d'],ratingBackgrounds=['#fff0ed','#fff5d8','#edf5dc','#e2f4ed'];
+const legacy = (key:string,label:string,items?:string[]):BioField=>({
+ key,label,required:true,visible:true,type:items?'select':key==='age'?'number':'date',
+ options:(items||[]).map(value=>({value,label:value}))
+})
+const historical=[legacy('unit','Instalasi',units),legacy('service_date','Tanggal pelayanan'),legacy('age','Usia'),legacy('gender','Jenis kelamin',['laki-laki','perempuan']),legacy('education','Pendidikan',oldEdu),legacy('occupation','Pekerjaan',oldJobs),legacy('address','Domisili',addresses)]
+const order=['unit','service_type','service_date','age','gender','education','occupation','address','name','phone','email']
+function Face({i}:{i:number}){
+ return <svg width="112" viewBox="0 0 110 110" aria-hidden="true" fill="#202925">
+ <circle cx="58" cy="58" r="47"/><circle cx="54" cy="53" r="47" stroke="#202925" strokeWidth="3" fill={['#efb6a3','#f2d68b','#c6dfdd','#b8d5b5'][i]}/>
+ <path d="M22 35Q28 23 40 20" stroke="white" opacity=".65" strokeWidth="6" strokeLinecap="round" fill="none"/>
+ {[36,72].map(x=><g key={x}><ellipse cx={x} cy="47" rx="5" ry="7"/><circle cx={x+1} cy="44" r="2" fill="white"/><ellipse cx={x===36?26:82} cy="61" rx="7" ry="4" fill="#c75040" opacity=".35"/></g>)}
+ <path d={['M36 78Q54 54 72 78','M38 72Q54 66 70 72','M36 66Q54 86 72 66','M33 64Q54 69 75 64Q54 99 33 64Z'][i]} stroke="#202925" strokeWidth="4" strokeLinecap="round" fill={i===3?'white':'none'}/>
+ </svg>
+}
 export default function Survey({version,questions,token,biodata}:{version:number,questions:Question[],token:string,biodata:BioField[]}){
-const root=useRef<HTMLDivElement>(null);const stepHeading=useRef<HTMLHeadingElement>(null);const firstRender=useRef(true);const sending=useRef(false);const initialDate=useRef(todayWib());const [anonymous,setAnonymous]=useState(false),[full,F]=useState(false),[step,S]=useState(0),[form,U]=useState<Record<string,string>>(()=>({service_date:initialDate.current})),[bio,SB]=useState<Record<string,BioValue>>(()=>({service_date:initialDate.current})),[answers,A]=useState<Record<string,string|number>>({}),[dis,D]=useState<number[]>([]),[busy,B]=useState(false),[done,T]=useState(false),[error,E]=useState('');const q=questions[step-1],old=version===0;const visibleBio=anonymousFields(biodata,!old&&anonymous);
-function changeAnonymous(mode:boolean){if(mode){SB(p=>withoutIdentity(p));}setAnonymous(mode);E('');}const totalSteps=questions.length+1,progress=done?100:Math.round(step/totalSteps*100);useEffect(()=>{root.current?.scrollTo({top:0});if(!document.fullscreenElement&&!full)window.scrollTo({top:0,behavior:'instant'});},[step,full]);
-useEffect(()=>{if(firstRender.current){firstRender.current=false;return}stepHeading.current?.focus({preventScroll:true})},[step,done]);
-useEffect(()=>{const change=()=>F(!!document.fullscreenElement);document.addEventListener('fullscreenchange',change);return()=>document.removeEventListener('fullscreenchange',change)},[]);
-async function toggle(){if(document.fullscreenElement){await document.exitFullscreen();return}if(full){F(false);return}try{if(!root.current?.requestFullscreen)throw Error();await root.current.requestFullscreen()}catch{F(true)}}
-async function submit(){if(sending.current)return;sending.current=true;B(true);E('');try{const r=await fetch('/api/survei',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(old?{token,...form,age:Number(form.age),education:form.education,occupation:form.occupation,disability:dis,answers}:{token,anonymous,biodata:validateBio(visibleBio,anonymous?withoutIdentity(bio):bio),answers})});const data=await r.json();if(!r.ok)throw Error(data.error||'Jawaban belum dapat disimpan. Silakan coba lagi.');T(true)}catch(e){E(e instanceof Error?e.message:'Gagal mengirim')}finally{sending.current=false;B(false)}}
-const select=(key:string,label:string,opts:string[],numeric=false)=><label key={key}>{label}<select required value={form[key]||''} onChange={e=>U({...form,[key]:e.target.value})}><option value="">Pilih</option>{opts.map((x,i)=><option key={x} value={numeric?i+1:x}>{x}</option>)}</select></label>;
-return <div ref={root} className={`survey-wrap survey-kiosk ${step>0&&!done?'survey-question-screen':''} ${full?'focus-mode':''}`}><section className="panel"><div className="progress-label survey-top"><span className="survey-brand"><img src="/logo-kayong-utara.webp" alt="Lambang Kabupaten Kayong Utara" width={42} height={50} style={{objectFit:"contain",flexShrink:0}}/><span><b>Survei Kepuasan Masyarakat</b><small>RSUD Sultan Muhammad Jamaludin I</small></span></span><button className="secondary" onClick={toggle}>{full?<Minimize size={18}/>:<Maximize size={18}/>} {full?'Keluar layar penuh':'Layar penuh'}</button></div>{done?<div className="thanks"><CheckCircle size={64}/><h1 ref={stepHeading} tabIndex={-1}>Terima kasih!</h1><p>Jawaban Anda telah tersimpan. Masukan Anda membantu kami meningkatkan pelayanan rumah sakit.</p><button className="primary" onClick={()=>window.location.assign('/')}>Kembali ke awal</button></div>:<><div className="progress-label survey-progress"><span>{step===0?'Informasi responden':'Pertanyaan '+step+' dari '+questions.length}</span><span>{progress}% selesai</span></div><div className="track" role="progressbar" aria-label="Progres survei" aria-valuemin={0} aria-valuemax={questions.length+1} aria-valuenow={step} aria-valuetext={`${progress}% selesai`}><div style={{width:progress+'%'}}/></div><form onSubmit={e=>{e.preventDefault();if(busy)return;E('');if(step===0&&!old){try{validateBio(visibleBio,anonymous?withoutIdentity(bio):bio)}catch(e){E(e instanceof Error?e.message:'Periksa biodata');return}}if(step>0&&q.type!=='text'&&!answers[q.code])return;if(step===questions.length)void submit();else S(step+1)}}><div className="step" key={step}>{step===0?<><h1 ref={stepHeading} tabIndex={-1}>Informasi responden</h1><p className="step-intro">Isi informasi pelayanan Anda, lalu berikan penilaian pada pertanyaan berikutnya.</p>{!old&&<fieldset className="survey-privacy"><legend>Privasi responden</legend><label className={'survey-privacy-option '+(!anonymous?'is-selected':'')}><input type="radio" name="privacy" checked={!anonymous} onChange={()=>changeAnonymous(false)}/><span><strong>Isi biodata</strong><small>Isi informasi responden sesuai formulir.</small></span></label><label className={'survey-privacy-option '+(anonymous?'is-selected':'')}><input type="radio" name="privacy" checked={anonymous} onChange={()=>changeAnonymous(true)}/><span><strong>Isi secara anonim</strong><small>Tanpa nama, email, dan telepon. Biodata lainnya tetap diisi.</small></span></label></fieldset>}<p className="survey-required-note">{!old&&anonymous?'Nama, email, dan telepon tidak dikirim. Kolom lain bertanda * wajib diisi.':old?'Semua kolom berikut wajib diisi.':'Kolom bertanda * wajib diisi.'}</p>{!old?<BioFields showOptional fields={visibleBio} values={bio} onChange={(k,v)=>SB(p=>({...p,[k]:v}))}/>:<><div className="fields survey-biodata-grid">{select('unit','Unit pelayanan',units)}<label>Tanggal pelayanan<input type="date" required max={todayWib()} value={form.service_date||''} onChange={e=>U({...form,service_date:e.target.value})}/></label><label>Usia<AgeSelect required value={form.age||''} onChange={v=>U({...form,age:v})}/></label>{select('education','Pendidikan',old?oldEdu:edu,!old)}{select('occupation','Pekerjaan',old?oldJobs:jobs,!old)}{old&&<>{select('gender','Jenis kelamin',['laki-laki','perempuan'])}{select('address','Domisili',addresses)}</>}</div>{!old&&<fieldset><legend>Disabilitas (opsional)</legend>{['Fisik','Intelektual','Mental','Sensorik'].map((x,i)=><label className="check" key={x}><input type="checkbox" checked={dis.includes(i+1)} onChange={e=>D(v=>e.target.checked?[...v,i+1]:v.filter(n=>n!==i+1))}/>{x}</label>)}</fieldset>}</>}</>:<><div className="eyebrow">{q.group}</div><h2 ref={stepHeading} tabIndex={-1} className="question">{q.text}</h2><p className="survey-choice-hint">{q.type==='text'?'Masukan ini bersifat opsional. Hindari menuliskan identitas atau informasi pribadi.':q.type==='rating4'?'Pilih satu jawaban sesuai pengalaman Anda.':'Pilih satu nilai dari 1 sampai 10.'}</p>{q.type==='text'?<><textarea aria-label={q.text} placeholder="Tuliskan masukan Anda…" rows={5} maxLength={2000} value={String(answers[q.code]||'')} onChange={e=>A({...answers,[q.code]:e.target.value})}/><div className="survey-character-count">{String(answers[q.code]||'').length} / 2.000 karakter</div></>:q.type==='rating4'?<div className="choices">{labels.map((l,i)=>{const Face=faces[i];return <button type="button" key={l} aria-pressed={answers[q.code]===i+1} className={'choice '+(answers[q.code]===i+1?'selected':'')} style={{"--rating-bg":ratingBackgrounds[i],"--rating-ink":colors[i]} as React.CSSProperties} onClick={()=>A({...answers,[q.code]:i+1})}><Face size={64} aria-hidden="true"/><strong>{l}</strong><small>{answers[q.code]===i+1?'✓ Dipilih':i+1}</small></button>})}</div>:<><div className="scale">{Array.from({length:10},(_,i)=><button type="button" key={i} className={'choice '+(answers[q.code]===i+1?'selected':'')} aria-pressed={answers[q.code]===i+1} onClick={()=>A({...answers,[q.code]:i+1})}>{i+1}</button>)}</div><div className="scale-note"><span>Nilai terendah (1)</span><span>Nilai tertinggi (10)</span></div></>}</>}</div>{error&&<p className="survey-error" role="alert">{error}</p>}<div className="actions"><button type="button" className="secondary" disabled={busy} onClick={()=>{E('');if(step){S(step-1);return}if((Object.entries(old?form:bio).some(([k,v])=>k==='service_date'?v!==initialDate.current:Array.isArray(v)?v.length>0:v!==''))&&!window.confirm('Kembali ke halaman awal? Isian yang belum dikirim akan hilang.'))return;window.location.assign('/')}}><ArrowLeft/> {step?'Kembali':'Ke awal'}</button><button className="primary" disabled={busy||(step>0&&q.type!=='text'&&!answers[q.code])}>{busy?'Mengirim…':step===questions.length?'Kirim survei':'Selanjutnya'}<ArrowRight/></button></div></form></>}</section></div>}
+ const old=version===0, root=useRef<HTMLDivElement>(null), heading=useRef<HTMLHeadingElement>(null)
+ const [step,S]=useState(new URLSearchParams(location.search).has("start")?(version===0?0:-1):-2),[anonymous,mode]=useState(false),[large,L]=useState(false)
+ const [full,F]=useState(false),[busy,B]=useState(false),[error,E]=useState(''),[done,T]=useState(false)
+ const [answers,A]=useState<Record<string,string|number>>({})
+ const fields=anonymousFields(old?historical:biodata,anonymous).filter(f=>f.visible).map(f=>!old&&!anonymous&&['name','email','phone'].includes(f.key)?{...f,required:true}:f).sort((a,b)=>(order.includes(a.key)?order.indexOf(a.key):99)-(order.includes(b.key)?order.indexOf(b.key):99))
+ const [bio,SB]=useState<Record<string,BioValue>>(()=>{
+   const id=new URLSearchParams(location.search).get('unit')
+   const unit=fields.find(f=>f.key==='unit')?.options.find(o=>o.value===id)
+   return {service_date:todayWib(),...(unit?{unit:unit.value}:{})}
+ })
+ const pages=Math.ceil(fields.length/2),current=fields.slice(step*2,step*2+2),q=questions[step-pages]
+ const last=pages+questions.length-1, sending=useRef(false),timer=useRef<number|undefined>(undefined)
+ const move=(n:number)=>{window.clearTimeout(timer.current);timer.current=undefined;E('');S(n)}
+ useEffect(()=>{heading.current?.focus({preventScroll:true});root.current?.scrollTo(0,0);window.scrollTo(0,0)
+ return ()=>window.clearTimeout(timer.current)},[step])
+ useEffect(()=>{
+   const sync=()=>F(!!document.fullscreenElement)
+   const reset=()=>location.replace(location.href)
+   const restore=(e:PageTransitionEvent)=>{if(e.persisted)reset()}
+   let idle:number
+   const touch=()=>{clearTimeout(idle);idle=window.setTimeout(()=>{if(!sending.current)reset();else touch()},600000)}
+   document.addEventListener('fullscreenchange',sync);window.addEventListener('pageshow',restore)
+   window.addEventListener('pointerdown',touch);window.addEventListener('keydown',touch);touch()
+   return ()=>{clearTimeout(idle);document.removeEventListener('fullscreenchange',sync);window.removeEventListener('pageshow',restore);window.removeEventListener('pointerdown',touch);window.removeEventListener('keydown',touch)}
+ },[])
+ const pick=(value:number)=>{
+  if(busy||timer.current!==undefined)return
+  A({...answers,[q.code]:value})
+  if(step<last)timer.current=window.setTimeout(()=>move(step+1),380)
+ }
+ async function next(){
+   if(sending.current)return
+   E('')
+   if(step<pages){
+    try{validateBio(current,bio)}catch(err){E((err as Error).message);return}
+   }
+   if(q&&q.type!=='text'&&!answers[q.code])return
+   if(step<last)return move(step+1)
+   sending.current=true;B(true)
+   try{
+    const values=validateBio(fields,anonymous?withoutIdentity(bio):bio)
+    const payload=old?{token,...values,age:Number(values.age),disability:[],answers}:{token,anonymous,biodata:values,answers}
+    const r=await fetch('/api/survei',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+    const data=await r.json()
+    if(!r.ok)throw Error(data.error||'Pengiriman gagal. Silakan coba lagi.')
+    SB({});A({});T(true)
+   }catch(e){E((e as Error).message+' Jawaban masih ada di layar ini.')}
+   finally{sending.current=false;B(false)}
+ }
+ const start=()=>move(old?0:-1)
+ const title=step===-2?'Survei Kepuasan Masyarakat':step===-1?'Pilih metode pengisian':q?q.text:step===0?'Informasi pelayanan':'Biodata Anda'
+ return <div ref={root} className={'tablet '+(large?'large ':'')+(full?'fullscreen':'')}>
+ <header><div className="brand"><img width="36" src="/logo-kayong-utara.webp" alt=""/>RSUD Sultan Muhammad Jamaludin I</div>
+ <button aria-label="Teks besar" aria-pressed={large} onClick={()=>L(!large)}>Aa</button>
+ <button aria-label="Layar penuh" onClick={async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(full)F(false);else await root.current!.requestFullscreen()}catch{F(!full)}}}>{full?<Minimize/>:<Maximize/>}</button></header>
+ {done?<section><CheckCircle size={88}/><h1>Terima kasih!</h1><p>Jawaban Anda telah tersimpan.</p><button className="go" onClick={()=>location.replace(location.href)}>Mulai Survei Baru</button></section>:
+ <section>
+ {step>=0&&<><b>{q?'Pertanyaan '+(step-pages+1)+' dari '+questions.length+' · '+q.group:'Informasi · '+(step+1)+' dari '+pages}</b>
+ <progress aria-label="Progres pengisian" value={step+Number(!!q&&!!answers[q.code])} max={last+1}/></>}
+ <h1 ref={heading} tabIndex={-1}>{title}</h1>
+ {step===-2?<><p>Suara Anda membantu kami memperbaiki pelayanan.</p><button className="go" onClick={start}>Mulai Survei <ArrowRight/></button></>:step===-1?
+ <div className="identity">{[true,false].map(a=><button key={String(a)} onClick={()=>{mode(a);if(a)SB(withoutIdentity);move(0)}}>{a?<EyeOff/>:<UserRound/>}<strong>{a?'Anonim':'Non-Anonim'}</strong><small>{a?'Tanpa nama, email, dan nomor telepon. Biodata lainnya tetap diisi.':'Mengisi biodata lengkap.'}</small></button>)}</div>:
+ <form autoComplete="off" onSubmit={e=>{e.preventDefault();void next()}}>
+ <fieldset key={step} disabled={busy} className="slide">
+ {!q?<BioFields fields={current} values={bio} showOptional onChange={(k,v)=>SB(p=>({...p,[k]:v,...(k==='unit'?{service_type:''}:{})}))}/>:
+ q.type==='text'?<label>Opsional · Hindari menyebutkan data pribadi<textarea maxLength={2000} rows={4} value={answers[q.code]||''} onChange={e=>A({...answers,[q.code]:e.target.value})}/></label>:
+ <div className={q.type==='rating4'?'faces':'numbers'}>
+ {(q.type==='rating4'?['Tidak baik','Kurang baik','Baik','Sangat baik']:Array.from({length:10},(_,i)=>String(i+1))).map((label,i)=>
+ <button key={i} type="button" aria-pressed={answers[q.code]===i+1} onClick={()=>pick(i+1)}>{q.type==='rating4'&&<Face i={i}/>}{label}</button>)}</div>}
+ </fieldset>
+ {error&&<p role="alert">{error}</p>}
+ <footer><button type="button" disabled={busy} onClick={()=>move(old&&step===0?-2:step-1)}><ArrowLeft/> Kembali</button>
+ <button className="go" disabled={busy||!!(q&&q.type!=='text'&&!answers[q.code])}>{busy?'Mengirim…':step===last?'Kirim Survei':'Lanjutkan'} <ArrowRight/></button></footer>
+ </form>}</section>}</div>
+}

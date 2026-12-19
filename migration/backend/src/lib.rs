@@ -161,9 +161,9 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Err(_)=>return json_status(serde_json::json!({"error":"Layanan autentikasi belum siap."}),503)
         };
         let normalized=path.trim_end_matches('/');
-        let management_page=matches!(normalized,"/admin/forms"|"/admin/monitoring"|"/admin/backup");
+        let management_page=matches!(normalized,"/admin/units"|"/admin/forms"|"/admin/monitoring"|"/admin/backup");
         if management_page && account.role!=session::Role::Admin{return json_status(serde_json::json!({"error":"Akses administrator diperlukan."}),403)}
-        if !(matches!(normalized,"/admin"|"/admin/analytics"|"/admin/respondents"|"/admin/feedback"|"/admin/history") || management_page && env.var("PILOT_ENABLE_MANAGEMENT").map(|v|v.to_string()=="1").unwrap_or(false)) {
+        if !(matches!(normalized,"/admin/qr"|"/admin"|"/admin/analytics"|"/admin/respondents"|"/admin/feedback"|"/admin/history") || management_page && env.var("PILOT_ENABLE_MANAGEMENT").map(|v|v.to_string()=="1").unwrap_or(false)) {
             if account.role==session::Role::Viewer{return json_status(serde_json::json!({"error":"Akses administrator diperlukan."}),403)}
             return json_status(serde_json::json!({"error":"Fitur belum tersedia pada pilot."}),503);
         }

@@ -19,8 +19,9 @@ INSERT INTO skm.submissions VALUES(1,'farmasi-v1','2026-07-01','FARMASI',23,4,1,
 `);
 await db.exec("CREATE ROLE skm_v2_prod_manage_rw; CREATE ROLE skm_v2_prod_report_ro; CREATE ROLE skm_v2_prod_backup_ro;");
 await db.exec(await readFile(new URL("../../database/012_feedback_followup.sql",import.meta.url),"utf8"));
+await db.exec(await readFile(new URL("../../database/013_skm_review.sql",import.meta.url),"utf8"));
 const run=async({v=0,start='2026-07-01',end='2027-01-01',unit='',tab='overview',q='',offset=0,snapshot=null,sort='date',dir='desc',service_type='',status=''}={})=>{
- const rows=(await db.query(sql,[v,JSON.stringify(legacy.questions),JSON.stringify(legacy.biodata),start,end,unit,tab,q,offset,snapshot,sort,dir,service_type,status])).rows;
+ const rows=(await db.query(sql,[v,JSON.stringify(legacy.questions),JSON.stringify(legacy.biodata),start,end,unit,tab,q,offset,snapshot,sort,dir,service_type,status,25,true,"",""])).rows;
  return JSON.parse(rows[0].result);
 };
 const a=await run(); assert.equal(a.total,3);assert.equal(a.valid,2);assert.equal(a.means['1'],4);assert.equal(a.comments,2);assert.equal(a.units.find(u=>u.unit==='FARMASI').valid,1);assert.equal(a.units.find(u=>u.unit==='FARMASI').means['1'],4);assert.equal(a.records[1].response_id,'10');assert(!JSON.stringify(a.records).includes('PRIVATE'));assert(a.demography.some(r=>r.kind==='address'));assert(!JSON.stringify(a).includes('PRIVATE NAME'));

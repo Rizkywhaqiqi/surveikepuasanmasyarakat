@@ -53,7 +53,7 @@ fn payload(data:&Value,format:&str,p:&[Value],url:&Url,viewer:bool)->Value{
  let mut raw_header=vec![json!("ID responden"),json!("Tanggal"),json!("Unit"),json!("Usia"),json!("Jenis kelamin"),json!("Pendidikan"),json!("Pekerjaan")];
  let hierarchy=data["fields"].as_array().is_some_and(|fs|fs.iter().any(|f|f["key"]=="service_type"));if hierarchy{raw_header.insert(3,json!("Jenis layanan"));}
  let mut dictionary=vec![json!(["Kolom","Kode","Kelompok","Pertanyaan"])];
- for(i,q)in questions.iter().enumerate(){raw_header.push(json!(format!("Q{} [{}]",i+1,q["code"].as_str().unwrap_or(""))));dictionary.push(json!([format!("Q{}",i+1),q["code"],q["group"],q["text"]]))}raw_header.push(json!("Skor"));
+ for(i,q)in questions.iter().enumerate(){raw_header.push(json!(format!("Q{} [{}]",i+1,q["code"].as_str().unwrap_or(""))));dictionary.push(json!([format!("Q{}",i+1),q["code"],q["group"],q["text"]]))}raw_header.extend([json!("Skor"),json!("Identitas"),json!("Dikecualikan")]);
  let mut groups=[("gender","Jenis kelamin"),("age","Kelompok usia"),("education","Pendidikan"),("occupation","Pekerjaan"),("address","Domisili"),("unit","Unit pelayanan")].into_iter().filter(|(k,_)|!viewer||*k!="address").collect::<Vec<_>>();
  if !legacy {
   for f in data["fields"].as_array().into_iter().flatten(){
@@ -69,7 +69,7 @@ fn payload(data:&Value,format:&str,p:&[Value],url:&Url,viewer:bool)->Value{
  json!({"snapshot":data["snapshot"],"format":format,"version":data["version"],"legacy":legacy,"unit":unit,"period":period,"method":method,"category":category,
  "m":{"index":data["index"],"avg":avg,"total":data["total"],"valid":data["valid"],"comments":data["comments"],"elements":elements},
  "summary":summary,"elements":erows,"base":format!("laporan-skm-v{}-{}",data["version"],p[3].as_str().unwrap_or("semua-periode")),
- "distribution":data["distribution"],"service":service,"hierarchy":hierarchy,"questions":questions,"rawHeader":raw_header,"records":[],"raw":[],"demo":demo,"groups":groups,"demographics":demographics,"units":units,"services":services,"feedback":[],"dictionary":dictionary,"monthly":data["trend"]})
+ "heat":data["units"],"distribution":data["distribution"],"service":service,"hierarchy":hierarchy,"questions":questions,"rawHeader":raw_header,"records":[],"raw":[],"demo":demo,"groups":groups,"demographics":demographics,"units":units,"services":services,"feedback":[],"dictionary":dictionary,"monthly":data["trend"]})
 }
 pub async fn handle(req:&Request,env:&Env)->Result<Response>{
  let Some(identity)=auth::identity(req,env).await?else{return fail(401,"Silakan login.")};
@@ -93,7 +93,7 @@ pub async fn handle(req:&Request,env:&Env)->Result<Response>{
   let rows:Vec<Value>=source.iter().map(|r|if part=="feedback"{json!([r["id"],r["date"],r["unit"],r["service_type"],r["score"],r["comment"]])}else if f=="full"{json!({"id":r["id"],"date":r["date"],"unit":r["unit"],"service_type":r["service_type"],"answers":r["answers"]})}else{
    let mut cells=vec![r["id"].clone(),r["date"].clone(),r["unit"].clone(),r["age"].clone(),r["gender"].clone(),label(&data["fields"],"education",&r["education"]),label(&data["fields"],"occupation",&r["occupation"])];
    if data["fields"].as_array().is_some_and(|fs|fs.iter().any(|f|f["key"]=="service_type")){cells.insert(3,r["service_type"].clone());}
-   for q in questions.iter().filter(|q|q["type"]!="text"){cells.push(q["code"].as_str().map(|k|r["answers"][k].clone()).unwrap_or(Value::Null))}cells.push(r["score"].clone());json!(cells)
+   for q in questions.iter().filter(|q|q["type"]!="text"){cells.push(q["code"].as_str().map(|k|r["answers"][k].clone()).unwrap_or(Value::Null))}cells.extend([r["score"].clone(),r["privacy"].clone(),json!(if r["excluded"]==true{"Ya"}else{"Tidak"})]);json!(cells)
   }).collect();
   let next=if source.len()==500{source.last().unwrap()["cursor"].clone()}else{Value::Null};
   return json_status(json!({"rows":rows,"next":next}),200)

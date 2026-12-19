@@ -2,6 +2,7 @@ import React,{lazy,Suspense,useEffect,useRef,useState} from 'react';
 import Sidebar from './sidebar.jsx';
 import {currentRoute,managementPaths,navigateFromClick,clearReports,expireSession} from './navigation.js';
 import '../../../app/admin/dashboard.css';
+const Links=lazy(()=>import('./links.jsx'));
 const Dashboard=lazy(()=>import('./dashboard.jsx'));
 const Admin=lazy(()=>import('./admin.jsx'));
 const Management=lazy(()=>import('./management.jsx'));
@@ -41,7 +42,7 @@ export default function AdminShell(){
  },[]);
  if(!identity)return error?<main className="survey-wrap"><section className="panel" role="alert"><p>{error}</p><button className="primary" onClick={()=>window.location.reload()}>Coba lagi</button></section></main>:<main className="survey-wrap" aria-busy="true" aria-label="Memuat halaman"/>;
  const management=managementPaths.includes(route.path);
- const Page=management?Management:route.path==='/admin'?Dashboard:Admin;
+ const Page=route.path==="/admin/qr"?Links:management?Management:route.path==='/admin'?Dashboard:Admin;
  const key=route.path+route.search+':'+route.revision;
  return <main className="skm-admin" onClick={navigateFromClick}>
   <Sidebar role={identity.role} pathname={route.path}/>

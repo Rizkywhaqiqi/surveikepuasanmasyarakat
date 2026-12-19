@@ -1,7 +1,7 @@
 // Client-side navigation is intentionally limited to protected UI pages.
 // Login/logout, downloads, public pages and unknown URLs keep native navigation.
-export const reportPaths = ['/admin','/admin/analytics','/admin/respondents','/admin/feedback','/admin/history'];
-export const managementPaths = ['/admin/forms','/admin/monitoring','/admin/backup'];
+export const reportPaths = ['/admin/qr','/admin','/admin/analytics','/admin/respondents','/admin/feedback','/admin/history'];
+export const managementPaths = ['/admin/units','/admin/forms','/admin/monitoring','/admin/backup'];
 export const adminPaths = [...reportPaths,...managementPaths];
 export const normalizePath = path => path.replace(/\/+$/, '') || '/';
 export function currentRoute(){

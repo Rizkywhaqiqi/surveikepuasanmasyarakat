@@ -20,11 +20,19 @@ WITH bounds AS (
  SELECT version,id,submitted_at,service_date,day,unit,service_type FROM activity ORDER BY day DESC,submitted_at DESC NULLS LAST,version DESC,id::bigint DESC LIMIT 5
 ), feedback AS (
  SELECT version,id,submitted_at,service_date,day,unit,service_type,left(comment,1000) AS comment FROM activity
- WHERE nullif(btrim(comment),'') IS NOT NULL ORDER BY day DESC,submitted_at DESC NULLS LAST,version DESC,id::bigint DESC LIMIT 3
+ WHERE nullif(btrim(comment),'') IS NOT NULL ORDER BY day DESC,submitted_at DESC NULLS LAST,version DESC,id::bigint DESC LIMIT 5
 )
 SELECT jsonb_build_object(
  'activeVersion',coalesce((SELECT version FROM skm.activation WHERE effective_at<=now() ORDER BY effective_at DESC,id DESC LIMIT 1),0),
  'basis',b.basis,'asOf',now(),'today',b.today,'weekStart',b.week,'monthStart',b.month,
+ 'yearCount',(SELECT count(*) FROM activity WHERE day>=date_trunc('year',b.today)),
+ 'priorDay',(SELECT count(*) FROM activity WHERE day=b.today-1),
+ 'scheduled',(SELECT jsonb_build_object('version',version,'at',effective_at) FROM skm.activation WHERE effective_at>now() ORDER BY effective_at LIMIT 1),
+ 'daily',(SELECT jsonb_agg(jsonb_build_object('day',d::date,'total',coalesce(n,0)) ORDER BY d) FROM generate_series((b.today-29)::timestamp,b.today::timestamp,'1 day') d LEFT JOIN (SELECT day,count(*) n FROM activity GROUP BY day) x ON x.day=d::date),
+ 'monthly',(SELECT jsonb_agg(jsonb_build_object('day',d::date,'total',coalesce(n,0)) ORDER BY d) FROM generate_series(b.month-interval '11 months',b.month::timestamp,'1 month') d LEFT JOIN (SELECT date_trunc('month',day) m,count(*) n FROM activity GROUP BY 1) x ON x.m=d),
+ 'participation',(SELECT jsonb_agg(t ORDER BY t.total DESC,t.unit) FROM (
+ SELECT unit,count(*) total FROM activity WHERE day>=b.month GROUP BY unit) t),
+ 'statusCounts',(SELECT jsonb_object_agg(state,n) FROM (SELECT coalesce(f.status,'new') state,count(*) n FROM entries a LEFT JOIN skm.feedback_followup f ON f.version=a.version AND f.response_id=a.id::bigint WHERE nullif(btrim(comment),'') IS NOT NULL GROUP BY 1) t),
  'todayCount',(SELECT count(*) FROM activity WHERE day=b.today),
  'weekCount',(SELECT count(*) FROM activity WHERE day BETWEEN b.week AND b.today),
  'monthCount',(SELECT count(*) FROM activity WHERE day BETWEEN b.month AND b.today),

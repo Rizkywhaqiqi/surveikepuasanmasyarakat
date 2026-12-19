@@ -1,7 +1,7 @@
 WITH active AS (SELECT coalesce((SELECT version FROM skm.activation WHERE effective_at<=now() ORDER BY effective_at DESC,id DESC LIMIT 1),0) version),
 chosen AS (SELECT CASE WHEN $2::int=0 OR EXISTS(SELECT FROM skm.form_versions WHERE version=$2::int) THEN $2::int ELSE (SELECT version FROM active) END version),
 draft AS (SELECT id,questions,biodata FROM skm.form_drafts WHERE id=$1::int),
-versions AS MATERIALIZED (SELECT f.version,f.questions,f.biodata,skm.form_version_editable(f.version) editable,
+versions AS MATERIALIZED (SELECT f.version,f.questions,f.biodata,skm.form_version_editable(f.version) AND NOT EXISTS(SELECT FROM skm.activation a WHERE a.version=f.version AND a.effective_at>now()) editable,
  EXISTS(SELECT 1 FROM skm.activation a WHERE a.version=f.version AND a.effective_at<=now()) ever_active,
  EXISTS(SELECT 1 FROM skm.activation a WHERE a.version=f.version AND a.effective_at>now()) scheduled,
  md5(jsonb_build_array(f.questions,f.biodata)::text) revision FROM skm.form_versions f),

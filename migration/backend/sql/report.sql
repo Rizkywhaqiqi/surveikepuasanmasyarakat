@@ -32,20 +32,34 @@ WITH cfg AS (
  SELECT q->>'code' AS code FROM settings f CROSS JOIN LATERAL jsonb_array_elements(f.questions) q
  WHERE q->>'type'='rating4' AND q->>'group' NOT IN ('Diskriminasi Layanan','Kecurangan Pelayanan','Penerimaan Di Luar Ketentuan','Pungutan Liar','Percaloan')
 ), scored AS MATERIALIZED (
- SELECT f.*, CASE WHEN (SELECT count(*) FROM keys)>0 AND
+ SELECT f.*,coalesce(review.value='excluded',false) excluded,
+ CASE profile->>'_anonymous' WHEN 'true' THEN 'Anonim' WHEN 'false' THEN 'Non-Anonim' ELSE 'Tidak tercatat' END privacy,
+ CASE WHEN review.value IS DISTINCT FROM 'excluded' AND (SELECT count(*) FROM keys)>0 AND
  (SELECT count(*) FROM keys k WHERE CASE WHEN jsonb_typeof(f.answers->k.code)='number' THEN (f.answers->>k.code)::numeric BETWEEN 1 AND 4 ELSE false END)=(SELECT count(*) FROM keys)
  THEN (SELECT avg((f.answers->>k.code)::numeric)::float FROM keys k) END AS score
  FROM filtered f
+ LEFT JOIN LATERAL (SELECT value FROM skm.review_events WHERE version=(SELECT version FROM settings)
+ AND response_id=f.response_id AND kind='validity' ORDER BY id DESC LIMIT 1) review ON true
 ), searched AS (
- SELECT scored.*,coalesce(fu.status,'new') AS followup_status,coalesce(fu.note,'') AS followup_note FROM scored
+ SELECT scored.*,coalesce(tag.category,'') category,coalesce(fu.status,'new') AS followup_status,coalesce(fu.note,'') AS followup_note FROM scored
  LEFT JOIN skm.feedback_followup fu ON $7::text='feedback' AND fu.version=(SELECT version FROM settings) AND fu.response_id=scored.response_id
- WHERE ($7::text<>'feedback' OR $14::text='' OR coalesce(fu.status,'new')=$14::text)
+ LEFT JOIN LATERAL (SELECT category FROM skm.review_events WHERE version=(SELECT version FROM settings)
+ AND response_id=scored.response_id AND kind='feedback' ORDER BY id DESC LIMIT 1) tag ON $7='feedback'
+ WHERE ($7<>'respondents' OR $17::text='' OR privacy=$17)
+ AND ($7<>'feedback' OR $18::text='' OR coalesce(nullif(tag.category,''),'Belum dikategorikan')=$18)
+ AND ($7::text<>'feedback' OR $14::text='' OR coalesce(fu.status,'new')=$14::text)
  AND ($7::text<>'feedback' OR nullif(btrim(comment),'') IS NOT NULL)
- AND ($8::text='' OR strpos(lower(CASE WHEN $7='feedback' THEN concat_ws(' ',unit,service_type,comment,day) ELSE concat_ws(' ',scored.id,unit,service_type,education,occupation,gender,age,day) END),lower($8))>0)
+ AND ($8::text='' OR strpos(lower(CASE WHEN $7='feedback' THEN concat_ws(' ',unit,service_type,comment,day) ELSE concat_ws(' ',scored.id,scored.response_id,CASE WHEN $16::boolean THEN profile->>'name' END,unit,service_type,education,occupation,gender,age,day) END),lower($8))>0)
 ), items AS (
- SELECT id,response_id::text,to_char(day,'DD/MM/YYYY') AS date,unit,service_type,age,gender,education,occupation,score,
+ SELECT id,response_id::text,privacy,excluded,category,
+ CASE WHEN $16 AND $7='respondents' AND privacy<>'Anonim' THEN profile->>'name' END AS name,
+ CASE WHEN $16 AND $7 IN ('respondents','feedback') THEN
+ (SELECT jsonb_agg(jsonb_build_object('status',value,'at',created_at,'actor',actor,'note',note,'category',category) ORDER BY id DESC)
+ FROM skm.review_events h WHERE h.version=(SELECT version FROM settings) AND h.response_id=searched.response_id
+ AND kind=CASE WHEN $7='feedback' THEN 'feedback' ELSE 'validity' END) END AS history,
+ to_char(day,'DD/MM/YYYY') AS date,unit,service_type,age,gender,education,occupation,score,
  CASE WHEN $7='feedback' THEN left(comment,4000) END AS comment,
- CASE WHEN $7='feedback' THEN followup_status END AS followup_status, CASE WHEN $7='feedback' THEN followup_note END AS followup_note,
+ CASE WHEN $7='feedback' THEN followup_status END AS followup_status, CASE WHEN $7='feedback' AND $16 THEN followup_note END AS followup_note,
  CASE WHEN $7='respondents' THEN (SELECT jsonb_object_agg(q->>'code',CASE WHEN jsonb_typeof(answers->(q->>'code'))='number' THEN answers->(q->>'code') END) FROM settings CROSS JOIN LATERAL jsonb_array_elements(questions) q WHERE q->>'type'<>'text') END AS answers
  FROM searched WHERE $7 IN ('respondents','feedback','overview')
  ORDER BY 
@@ -63,7 +77,7 @@ WITH cfg AS (
  CASE WHEN $11='occupation' AND $12='desc' THEN occupation END DESC NULLS LAST,
  CASE WHEN $11='score' AND $12='asc' THEN score END ASC NULLS LAST,
  CASE WHEN $11='score' AND $12='desc' THEN score END DESC NULLS LAST,
- day DESC NULLS LAST,searched.response_id DESC LIMIT CASE WHEN $7='overview' THEN 5 ELSE 15 END OFFSET $9::int
+ day DESC NULLS LAST,searched.response_id DESC LIMIT CASE WHEN $7='overview' THEN 5 ELSE $15::int END OFFSET $9::int
 ), rating_counts AS (
  SELECT e.key AS code,(e.value#>>'{}')::numeric AS rating,count(*) AS n
  FROM filtered s CROSS JOIN LATERAL jsonb_each(s.answers) e
@@ -95,9 +109,11 @@ WITH cfg AS (
 )
 SELECT jsonb_build_object(
  'version',f.version,'versions',(SELECT jsonb_agg(version ORDER BY version) FROM (SELECT 0 AS version UNION SELECT version FROM skm.form_versions) v),
- 'questions',f.questions,'fields',f.fields,
+ 'unscoped',($6='' AND $13=''),'questions',f.questions,'fields',f.fields,
  'distribution',coalesce((SELECT jsonb_object_agg(code,to_jsonb(d)) FROM distribution d),'{}'::jsonb),
  'total',(SELECT count(*) FROM scored),'valid',(SELECT count(*) FROM scored WHERE score IS NOT NULL),
+ 'privacyCounts',(SELECT jsonb_object_agg(privacy,n) FROM (SELECT privacy,count(*) n FROM scored GROUP BY privacy) pc),
+ 'statusCounts',(SELECT jsonb_object_agg(followup_status,n) FROM (SELECT followup_status,count(*) n FROM searched WHERE $7='feedback' GROUP BY followup_status) sc),
  'comments',(SELECT count(*) FROM scored WHERE nullif(btrim(comment),'') IS NOT NULL),
  'means',coalesce((SELECT jsonb_object_agg(code,mean) FROM stats),'{}'::jsonb),
  'units',coalesce((SELECT jsonb_agg(t ORDER BY t.unit) FROM (SELECT unit,count(*) AS total,count(*) FILTER(WHERE score IS NOT NULL) AS valid,(SELECT coalesce(jsonb_object_agg(code,mean),'{}'::jsonb) FROM unit_stats us WHERE us.unit=s.unit) AS means FROM scored s GROUP BY unit) t),'[]'::jsonb),

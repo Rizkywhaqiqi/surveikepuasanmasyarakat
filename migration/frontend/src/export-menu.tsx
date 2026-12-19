@@ -19,11 +19,13 @@ export default function ExportMenu({params,versions}:{params:string;versions:num
    for(const v of multi?versions:[Number(filters.get('version'))]){
     const p=new URLSearchParams(params);
     for(const k of ['q','page','cursor','part','snapshot','compare','status'])p.delete(k);
-    p.set('version',String(v));p.set('format',format);
+    p.set('version',String(v));p.set('format',format==='word'||format==='publication'?'pdf':format);
     const response=await get(p);
     if(format==='summary'){save(await response.blob(),response.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1]??'laporan.csv');return}
     const data=await response.json();
     if(data.version!==v)throw Error('Versi laporan berubah. Silakan muat ulang.');
+    if(format==='word'){const {word}=await import('./document');save(await word(data),data.base+'.docx');return}
+    if(format==='publication')data.format='publication'
     p.set('snapshot',String(data.snapshot));
     async function pages(part:string){
      const rows:any[]=[];let cursor:string|null='0';p.set('part',part);
@@ -46,7 +48,7 @@ export default function ExportMenu({params,versions}:{params:string;versions:num
  const buttons=(choices:string[][])=>choices.map(([f,l])=><button type="button" className="hist-button" key={f} disabled={!!busy} onClick={()=>void run(f)}>{busy===f?'Memproses…':l}</button>);
  return <div><details className="hist-export"><summary className="hist-button solid"><ArrowDownToLine size={18}/> {busy?'Memproses laporan…':'Ekspor laporan'}</summary><div style={{maxHeight:'70vh',overflowY:'auto'}}>
  <small>SKM v.{filters.get('version')} · seluruh hasil filter pelayanan, tanpa pencarian</small>
- {buttons([['pdf','PDF ringkas'],['full','PDF lengkap + lampiran'],['xlsx','Excel — data & analitik'],['raw','CSV — data mentah'],['summary','CSV — ringkasan']])}
+ {buttons([['pdf','PDF ringkas'],['full','PDF lengkap + lampiran'],['word','Word — laporan dapat diedit'],['publication','Publikasi · PDF satu halaman'],['xlsx','Excel — data & analitik'],['raw','CSV — data mentah'],['summary','CSV — ringkasan']])}
  {versions.length>1&&<><small>{scoped?'Pilih semua unit dan jenis layanan untuk ekspor lintas versi.':'Semua versi · periode yang sama'}</small>{!scoped&&buttons([['all-xlsx','Excel lintas versi'],['all-pdf','PDF lintas versi']])}</>}
  </div></details><span role="status">{busy?'Laporan sedang dibuat di perangkat Anda.':''}</span>{error&&<p role="alert" className="hist-error">{error}</p>}</div>
 }

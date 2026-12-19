@@ -4,7 +4,7 @@ use serde_json::{Value,json};
 use crate::{auth,session::Role,neon,json_status,form_config,modern_submission};
 const LEGACY:&str=include_str!("../fixtures/legacy-config.json");
 const FORMS:&str=include_str!("../sql/admin-forms.sql");
-const EDIT:&str="SELECT skm.edit_unused_form_version($1::int,$2::jsonb,$3::jsonb,$4::text)";
+const EDIT:&str="SELECT skm.edit_unused_form_version($1::int,$2::jsonb,$3::jsonb,$4::text) WHERE NOT EXISTS(SELECT FROM skm.activation WHERE version=$1 AND effective_at>now())";
 const SAVE:&str=include_str!("../sql/admin-save-draft.sql");
 const PUBLISH:&str=include_str!("../sql/admin-publish.sql");
 const ACTIVATE:&str=include_str!("../sql/admin-activate.sql");
@@ -79,12 +79,14 @@ pub async fn handle(req:Request,env:&Env,path:&str)->Result<Response>{
  }
  let db=env.secret("PILOT_MANAGEMENT_DATABASE_URL")?.to_string();
  let (sql,params)=match (path,action){
- ("/api/admin/feedback","save")=>{
+ ("/api/admin/feedback","validity"|"save")=>{
  let Some(v)=valid_id(&body["version"],true)else{return fail(400,"Versi tidak valid.")};
- let Some(r)=body["response_id"].as_str().and_then(|s|s.parse::<i64>().ok()).filter(|n|*n>0)else{return fail(400,"Respons tidak valid.")};
- let Some(s)=body["status"].as_str().filter(|s|matches!(*s,"new"|"progress"|"done"))else{return fail(400,"Status tidak valid.")};
- let Some(n)=body["note"].as_str().filter(|s|s.chars().count()<=1000)else{return fail(400,"Catatan terlalu panjang.")};
- ("SELECT skm.save_feedback_followup($1::int,$2::bigint,$3::text,$4::text,$5::bigint)::text",vec![json!(v),json!(r),json!(s),json!(n.trim()),json!(i.id)])},
+ let Some(r)=body["response_id"].as_str().and_then(|s|s.parse::<i64>().ok()).filter(|n|*n>0)else{return fail(400,"ID tidak valid.")};
+ let kind=if action=="save"{"feedback"}else{"validity"};
+ let status=body["status"].as_str().unwrap_or("");
+ let note=body["note"].as_str().unwrap_or("").trim();
+ if note.chars().count()>1000 || ((status=="done"||kind=="validity")&&note.is_empty()){return fail(400,"Isi catatan penanganan atau alasan perubahan.")}
+ ("SELECT skm.review_response($1::int,$2::bigint,$3::text,$4::text,$5::text,$6::text,$7::bigint)::text",vec![json!(v),json!(r),json!(kind),json!(status),json!(body["category"].as_str().unwrap_or("")),json!(note),json!(i.id)])},
  ("/api/admin/forms","save")=>{
  let Some(id)=valid_id(&body["draft"],true)else{return fail(400,"Draft tidak valid.")};if !config_valid(&body["questions"],&body["biodata"]){return fail(400,"Periksa konfigurasi pertanyaan dan biodata.")}
  (SAVE,vec![json!(id),json!(body["questions"].to_string()),json!(body["biodata"].to_string())])},
