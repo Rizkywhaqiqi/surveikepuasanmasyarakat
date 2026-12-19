@@ -18,8 +18,8 @@ export default function FeedbackItem({record,version,role,onSaved}){
   <div className="feedback-meta"><small>{record.date||'Tanggal tidak tercatat'} · {record.unit}{record.service_type?' · '+record.service_type:''} · SKM v.{version}</small><span className={'feedback-status '+saved}>{statuses[saved]}</span></div>
   <p className="feedback-comment">{record.comment}</p>
   {role==='admin'?<details><summary>Kelola tindak lanjut</summary><form className="feedback-form" onSubmit={save}>
-   <label>Status<select value={status} onChange={e=>setStatus(e.target.value)} disabled={busy}>{Object.entries(statuses).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-   <label>Catatan internal<textarea value={note} onChange={e=>setNote(e.target.value)} maxLength={1000} rows={3} disabled={busy} placeholder="Catat tindakan perbaikan tanpa menuliskan data pribadi."/></label>
+   <label>Status<select aria-label="Status tindak lanjut masukan" value={status} onChange={e=>setStatus(e.target.value)} disabled={busy}>{Object.entries(statuses).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+   <label>Catatan internal<textarea aria-label="Catatan internal" value={note} onChange={e=>setNote(e.target.value)} maxLength={1000} rows={3} disabled={busy} placeholder="Catat tindakan perbaikan tanpa menuliskan data pribadi."/></label>
    <button type="submit" className="primary" disabled={busy}>{busy?'Menyimpan…':'Simpan tindak lanjut'}</button>
    {message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}
   </form></details>:null}
