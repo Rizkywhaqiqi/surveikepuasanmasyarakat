@@ -61,7 +61,7 @@ fn normalize(fields:&Value,raw:&Value,anonymous:bool)->Option<Map<String,Value>>
  for f in fields.as_array()?{
   if f["visible"]!=true{continue}
   let k=f["key"].as_str()?;let t=f["type"].as_str()?;
-  if anonymous&&!matches!(k,"unit"|"service_type"|"service_date"){continue}
+  if anonymous&&matches!(k,"name"|"email"|"phone"){continue}
   let v=raw.get(k);
   if v.is_none_or(|v|v==""||v.as_array().is_some_and(Vec::is_empty)){
    if f["required"]==true{return None}continue
@@ -115,11 +115,12 @@ mod tests{
  #[test]fn age_boundaries(){for age in ["1","120"]{let mut p=sample();p["biodata"]["age"]=json!(age);assert_eq!(params(&p,&defaults()).unwrap()[6],age.parse::<i32>().unwrap());}}
  #[test]fn expanded_v1_units_valid(){let sql=include_str!("../../../database/009_skm_v1_units.sql");let b:Value=serde_json::from_str(sql.split("$bio$").nth(1).unwrap()).unwrap();assert!(validate_fields(&b));let unit=b.as_array().unwrap().iter().find(|f|f["key"]=="unit").unwrap();assert_eq!(unit["options"].as_array().unwrap().len(),26);for o in unit["options"].as_array().unwrap(){let mut sample=sample();sample["biodata"]["unit"]=o["value"].clone();assert!(params(&sample,&b).is_ok());}}
  #[test]fn hierarchy_validates_parent(){let sql=include_str!("../../../database/010_skm_v1_service_hierarchy.sql");let b:Value=serde_json::from_str(sql.split("$bio$").nth(1).unwrap()).unwrap();assert!(validate_fields(&b));let services=b.as_array().unwrap().iter().find(|f|f["key"]=="service_type").unwrap();assert_eq!(services["options"].as_array().unwrap().len(),26);let mut p=sample();p["biodata"]["unit"]=json!("INSTALASI RAWAT JALAN");p["biodata"]["service_type"]=json!("POLI ANAK");assert!(params(&p,&b).is_ok());p["biodata"]["service_type"]=json!("ICU");assert!(params(&p,&b).is_err());p["biodata"].as_object_mut().unwrap().remove("service_type");assert!(params(&p,&b).is_err());}
- #[test]fn anonymous_only_stores_service_fields(){
+ #[test]fn anonymous_omits_identity_and_requires_demographics(){
  let mut p=sample();p["anonymous"]=json!(true);p["biodata"]["name"]=json!("Private");p["biodata"]["phone"]=json!("123456");
- let result=params(&p,&defaults()).unwrap();assert!(result[2..5].iter().all(Value::is_null));assert!(result[6..9].iter().all(Value::is_null));assert_eq!(result[9],"{}");
- let saved:Value=serde_json::from_str(result[13].as_str().unwrap()).unwrap();assert_eq!(saved,json!({"unit":"FARMASI","service_date":"2024-02-29"}));
- p["biodata"]=json!({"unit":"FARMASI","service_date":"2024-02-29"});assert!(params(&p,&defaults()).is_ok());p["biodata"]["service_date"]=json!("");assert!(params(&p,&defaults()).is_err());
+ let mut f=defaults();for field in f.as_array_mut().unwrap(){if matches!(field["key"].as_str(),Some("name"|"email"|"phone")){field["required"]=json!(true)}}
+ let result=params(&p,&f).unwrap();assert!(result[2..5].iter().all(Value::is_null));assert_eq!(result[6],23);assert_eq!(result[7],6);assert_eq!(result[8],1);assert_eq!(result[9],"{1,4}");
+ let saved:Value=serde_json::from_str(result[13].as_str().unwrap()).unwrap();assert!(!saved.as_object().unwrap().contains_key("name"));assert!(!saved.as_object().unwrap().contains_key("email"));assert!(!saved.as_object().unwrap().contains_key("phone"));assert_eq!(saved["age"],"23");
+ p["biodata"].as_object_mut().unwrap().remove("age");assert!(params(&p,&f).is_err());p["biodata"]["age"]=json!("23");p["biodata"]["service_date"]=json!("");assert!(params(&p,&f).is_err());
  }
  #[test]fn hidden_and_optional_fields(){let mut f=defaults();f[2]["visible"]=json!(false);let p=params(&sample(),&f).unwrap();assert!(p[6].is_null());assert!(!p[13].as_str().unwrap().contains("\"age\""));}
 }

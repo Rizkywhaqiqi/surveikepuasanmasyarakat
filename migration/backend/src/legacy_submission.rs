@@ -35,7 +35,8 @@ pub fn parameters(input:&Value, token_id:&str)->Result<Vec<Value>, &'static str>
     let unit=choice(input,"unit",UNITS).ok_or(invalid)?;
     let date=input["service_date"].as_str().filter(|s|valid_date(s)).ok_or(invalid)?;
     let anonymous=match input.get("anonymous"){None=>false,Some(v)=>v.as_bool().ok_or(invalid)?};
-    let profile=if anonymous{vec![Value::Null;5]}else{
+    if anonymous{return Err("SKM v.0 wajib mengisi biodata. Muat ulang survei.");}
+    let profile={
         let age=integer(&input["age"],1.0,120.0).ok_or(invalid)?;
         let gender=choice(input,"gender",&["laki-laki","perempuan"]).ok_or(invalid)?;
         let education=choice(input,"education",EDUCATION).ok_or(invalid)?;
@@ -70,13 +71,10 @@ mod tests {
         assert_eq!(params[0],ID);assert_eq!(params[1],"FARMASI");assert_eq!(params[3],22);
         assert_eq!(params[17],"Oke");
     }
-    #[test] fn anonymous_skips_personal_values_but_requires_service_and_answers(){
-        let mut p=payload();p["anonymous"]=json!(true);
-        let result=parameters(&p,ID).unwrap();assert!(result[3..8].iter().all(Value::is_null));
-        for key in ["age","gender","education","address","occupation","disability"]{p.as_object_mut().unwrap().remove(key);}
-        assert!(parameters(&p,ID).is_ok());
-        let mut bad=p.clone();bad["unit"]=json!("invalid");assert!(parameters(&bad,ID).is_err());
-        p["answers"].as_object_mut().unwrap().remove("9");assert!(parameters(&p,ID).is_err());
+    #[test] fn legacy_requires_complete_biodata(){
+        let mut p=payload();p["anonymous"]=json!(true);assert!(parameters(&p,ID).is_err());
+        p["anonymous"]=json!(false);assert!(parameters(&p,ID).is_ok());
+        p.as_object_mut().unwrap().remove("age");assert!(parameters(&p,ID).is_err());
     }
     #[test] fn validates_biodata_and_calendar(){
         for (k,v) in [("age",json!(121)),("age",json!(0)),("unit",json!("unknown")),("gender",json!("unknown")),

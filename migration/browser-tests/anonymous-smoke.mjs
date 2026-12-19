@@ -21,23 +21,29 @@ try{
   await page.getByLabel(/Unit.*pelayanan/).selectOption(version?'INSTALASI RAWAT JALAN':'FARMASI');
   if(version)await page.getByLabel(/Jenis layanan/).selectOption('POLI ANAK');
   await page.getByLabel(/Usia/).selectOption('35');
-  if(version&&await page.getByLabel(/^Nama/).count())await page.getByLabel(/^Nama/).fill('Private test');
-  await page.getByRole('radio',{name:/Isi secara anonim/}).check();
-  assert.equal(await page.getByLabel(/Usia/).count(),0);
-  assert.equal(await page.getByLabel(/^Nama/).count(),0);
-  assert.equal(await page.getByLabel(/Pendidikan/).count(),0);
-  await page.getByRole('radio',{name:/Isi biodata/}).check();
-  assert.equal(await page.getByLabel(/Usia/).inputValue(),'');
-  if(version&&await page.getByLabel(/^Nama/).count())assert.equal(await page.getByLabel(/^Nama/).inputValue(),'');
-  await page.getByRole('radio',{name:/Isi secara anonim/}).check();
+  if(version){
+   await page.getByLabel(/Pendidikan/).selectOption('4');await page.getByLabel(/Pekerjaan/).selectOption('1');
+   for(const [name,value] of [['Nama','Private test'],['Email','test@example.com'],['Telepon','0123456789']])if(await page.getByLabel(new RegExp('^'+name)).count())await page.getByLabel(new RegExp('^'+name)).fill(value);
+   await page.getByRole('radio',{name:/Isi secara anonim/}).check();
+   for(const name of ['Nama','Email','Telepon'])assert.equal(await page.getByLabel(new RegExp('^'+name)).count(),0);
+   assert.equal(await page.getByLabel(/Usia/).inputValue(),'35');assert.equal(await page.getByLabel(/Pendidikan/).inputValue(),'4');assert.equal(await page.getByLabel(/Pekerjaan/).inputValue(),'1');
+   await page.getByRole('radio',{name:/Isi biodata/}).check();
+   for(const name of ['Nama','Email','Telepon'])if(await page.getByLabel(new RegExp('^'+name)).count())assert.equal(await page.getByLabel(new RegExp('^'+name)).inputValue(),'');
+   await page.getByRole('radio',{name:/Isi secara anonim/}).check();
+  }else{
+   assert.equal(await page.getByRole('radio',{name:/Isi secara anonim/}).count(),0);
+   await page.getByRole('button',{name:'Selanjutnya'}).click();await page.getByRole('heading',{name:'Informasi responden'}).waitFor();
+   for(const [name,value] of [['Pendidikan','SMA/SMK/sederajat'],['Pekerjaan','PNS'],['Jenis kelamin','perempuan'],['Domisili','Sukadana']])await page.locator('label').filter({hasText:name}).locator('select').selectOption(value);
+  }
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
   await page.getByRole('button',{name:'Selanjutnya'}).click();
   await page.getByRole('button',{name:/Sangat Baik/}).click();
   await page.getByRole('button',{name:'Selanjutnya'}).click();
   await page.getByRole('button',{name:'Kirim survei'}).click();await page.getByRole('heading',{name:'Terima kasih!'}).waitFor();
-  assert.equal(sent.anonymous,true);assert.equal(sent.answers['1'],4);
-  const b=version?sent.biodata:sent;assert.deepEqual(Object.keys(b).sort(),(version?['unit','service_date','service_type']:['unit','service_date','anonymous','token','answers']).sort());
+  assert.equal(sent.answers['1'],4);
+  if(version){assert.equal(sent.anonymous,true);assert.equal(sent.biodata.age,'35');assert.equal(sent.biodata.education,'4');assert.equal(sent.biodata.occupation,'1');assert.equal(sent.biodata.service_type,'POLI ANAK');for(const key of ['name','email','phone'])assert(!(key in sent.biodata));}
+  else{assert(!sent.anonymous);assert.equal(sent.age,35);assert.equal(sent.gender,'perempuan');assert.equal(sent.education,'SMA/SMK/sederajat');assert.equal(sent.occupation,'PNS');assert.equal(sent.address,'Sukadana');}
   assert(!JSON.stringify(sent).includes('Private test'));assert.deepEqual(errors,[]);
-  console.log('PASS anonymous v'+version+' width '+viewport.width);await page.close();
+  console.log('PASS privacy rules v'+version+' width '+viewport.width);await page.close();
  }
 }finally{await browser?.close();server.kill()}
