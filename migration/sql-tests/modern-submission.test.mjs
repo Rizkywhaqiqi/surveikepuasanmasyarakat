@@ -42,5 +42,11 @@ console.log('PASS modern activation change and replay');
 await db.exec("INSERT INTO skm.activation(version,effective_at) VALUES(2,now()); CREATE FUNCTION suppress() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RETURN NULL; END$$; CREATE TRIGGER suppressed BEFORE INSERT ON skm.submissions FOR EACH ROW EXECUTE FUNCTION suppress();");
 const suppressed=params(6);suppressed[15]='[]';await assert.rejects(()=>submit(suppressed));assert.deepEqual(await counts(),{receipts:2,submissions:2});
 console.log('PASS modern suppressed insert rollback');
+await db.exec("DROP TRIGGER suppressed ON skm.submissions");
+const anon=params(7);anon[2]=anon[3]=anon[4]=anon[6]=anon[7]=anon[8]=null;anon[9]='{}';anon[13]=JSON.stringify({unit:'FARMASI',service_date:'2024-02-29'});anon[15]='[]';
+assert.equal(await submit(anon),'created');
+const anonymous=(await db.query('SELECT name,email,phone,age,education,occupation,disability,biodata FROM skm.submissions WHERE age IS NULL')).rows[0];
+assert.deepEqual(anonymous,{name:null,email:null,phone:null,age:null,education:null,occupation:null,disability:[],biodata:{unit:'FARMASI',service_date:'2024-02-29'}});
+console.log('PASS anonymous SQL stores no profile');
 await db.close();
 

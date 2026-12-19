@@ -166,3 +166,11 @@ body:not(:has(.skm-admin)) .survey-kiosk .scale .choice.selected{background:#126
  .survey-kiosk .choice.selected,.survey-kiosk .choice:hover:not(:disabled):not(.selected),
  .survey-kiosk :is(.choice,.actions button,.thanks .primary):active:not(:disabled){transform:none}
 }
+.survey-kiosk .survey-privacy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 4px;border:0;padding:0;min-width:0}
+.survey-kiosk .survey-privacy legend{font-weight:700;font-size:14px;color:#16443a;margin-bottom:8px}
+.survey-kiosk .survey-privacy-option{display:flex;align-items:flex-start;gap:9px;padding:12px;border:1px solid #cbdad3;border-radius:12px;background:#fff;cursor:pointer;min-width:0}
+.survey-kiosk .survey-privacy-option.is-selected{border-color:#12665d;background:#e9f5ee}
+.survey-kiosk .survey-privacy-option input{margin:3px 0 0;width:18px;height:18px;flex:none;accent-color:#12665d}
+.survey-kiosk .survey-privacy-option strong,.survey-kiosk .survey-privacy-option small{display:block}
+.survey-kiosk .survey-privacy-option small{color:#526e65;line-height:1.4;font-size:12px;margin-top:4px}
+@media(max-width:420px){.survey-kiosk .survey-privacy-option{padding:9px;gap:6px}.survey-kiosk .survey-privacy-option strong{font-size:13px}}

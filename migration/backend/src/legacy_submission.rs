@@ -34,18 +34,22 @@ pub fn parameters(input:&Value, token_id:&str)->Result<Vec<Value>, &'static str>
     let invalid="Periksa biodata";
     let unit=choice(input,"unit",UNITS).ok_or(invalid)?;
     let date=input["service_date"].as_str().filter(|s|valid_date(s)).ok_or(invalid)?;
-    let age=integer(&input["age"],1.0,120.0).ok_or(invalid)?;
-    let gender=choice(input,"gender",&["laki-laki","perempuan"]).ok_or(invalid)?;
-    let education=choice(input,"education",EDUCATION).ok_or(invalid)?;
-    let address=choice(input,"address",ADDRESSES).ok_or(invalid)?;
-    let occupation=choice(input,"occupation",JOBS).ok_or(invalid)?;
-    let disability=input["disability"].as_array().ok_or(invalid)?;
-    if disability.len()>4 || disability.iter().any(|v|integer(v,1.0,4.0).is_none()){return Err(invalid);}
+    let anonymous=match input.get("anonymous"){None=>false,Some(v)=>v.as_bool().ok_or(invalid)?};
+    let profile=if anonymous{vec![Value::Null;5]}else{
+        let age=integer(&input["age"],1.0,120.0).ok_or(invalid)?;
+        let gender=choice(input,"gender",&["laki-laki","perempuan"]).ok_or(invalid)?;
+        let education=choice(input,"education",EDUCATION).ok_or(invalid)?;
+        let address=choice(input,"address",ADDRESSES).ok_or(invalid)?;
+        let occupation=choice(input,"occupation",JOBS).ok_or(invalid)?;
+        let disability=input["disability"].as_array().ok_or(invalid)?;
+        if disability.len()>4 || disability.iter().any(|v|integer(v,1.0,4.0).is_none()){return Err(invalid);}
+        vec![json!(age),json!(gender),json!(education),json!(address),json!(occupation)]
+    };
     let config:Value=serde_json::from_str(LEGACY).map_err(|_|"Kuesioner belum siap")?;
     let answers=&input["answers"];
     if !validate_answers(&config["questions"],answers){return Err("Periksa jawaban");}
-    let mut params=vec![json!(token_id),json!(unit),json!(date),json!(age),json!(gender),
-                           json!(education),json!(address),json!(occupation)];
+    let mut params=vec![json!(token_id),json!(unit),json!(date)];
+    params.extend(profile);
     for i in 1..=9 {
         params.push(json!(integer(&answers[i.to_string()],1.0,4.0).ok_or("Periksa jawaban")?));
     }
@@ -65,6 +69,14 @@ mod tests {
         assert_eq!(params.len(),18);
         assert_eq!(params[0],ID);assert_eq!(params[1],"FARMASI");assert_eq!(params[3],22);
         assert_eq!(params[17],"Oke");
+    }
+    #[test] fn anonymous_skips_personal_values_but_requires_service_and_answers(){
+        let mut p=payload();p["anonymous"]=json!(true);
+        let result=parameters(&p,ID).unwrap();assert!(result[3..8].iter().all(Value::is_null));
+        for key in ["age","gender","education","address","occupation","disability"]{p.as_object_mut().unwrap().remove(key);}
+        assert!(parameters(&p,ID).is_ok());
+        let mut bad=p.clone();bad["unit"]=json!("invalid");assert!(parameters(&bad,ID).is_err());
+        p["answers"].as_object_mut().unwrap().remove("9");assert!(parameters(&p,ID).is_err());
     }
     #[test] fn validates_biodata_and_calendar(){
         for (k,v) in [("age",json!(121)),("age",json!(0)),("unit",json!("unknown")),("gender",json!("unknown")),

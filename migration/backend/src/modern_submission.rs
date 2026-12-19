@@ -52,7 +52,7 @@ fn number(s:&str)->Option<f64>{
  else{s.parse().ok()?}; n.is_finite().then_some(n)
 }
 fn allowed(f:&Value,s:&str)->bool{f["options"].as_array().unwrap().iter().any(|o|o["value"]==s)}
-fn normalize(fields:&Value,raw:&Value)->Option<Map<String,Value>>{
+fn normalize(fields:&Value,raw:&Value,anonymous:bool)->Option<Map<String,Value>>{
  if !validate_fields(fields){return None}
  let raw=raw.as_object()?;
  // The original schema checks shape even for unknown/hidden values, then discards them.
@@ -61,6 +61,7 @@ fn normalize(fields:&Value,raw:&Value)->Option<Map<String,Value>>{
  for f in fields.as_array()?{
   if f["visible"]!=true{continue}
   let k=f["key"].as_str()?;let t=f["type"].as_str()?;
+  if anonymous&&!matches!(k,"unit"|"service_type"|"service_date"){continue}
   let v=raw.get(k);
   if v.is_none_or(|v|v==""||v.as_array().is_some_and(Vec::is_empty)){
    if f["required"]==true{return None}continue
@@ -90,7 +91,8 @@ fn normalize(fields:&Value,raw:&Value)->Option<Map<String,Value>>{
 pub fn parameters(input:&Value,id:&str,version:u32,questions:&Value,fields:&Value,stored_questions:&str,stored_fields:Option<&str>)->Result<Vec<Value>,&'static str>{
  let err="Periksa biodata";
  if version==0||version>i32::MAX as u32||uuid::Uuid::parse_str(id).is_err(){return Err(err)}
- let bio=normalize(fields,&input["biodata"]).ok_or(err)?;
+ let anonymous=match input.get("anonymous"){None=>false,Some(v)=>v.as_bool().ok_or(err)?};
+ let bio=normalize(fields,&input["biodata"],anonymous).ok_or(err)?;
  let answers=&input["answers"];if !validate_answers(questions,answers){return Err("Periksa jawaban")}
  let opt=|k:&str|bio.get(k).cloned().unwrap_or(Value::Null);
  let numeric=|k:&str,max:f64,min:f64|->Option<Value>{
@@ -113,6 +115,12 @@ mod tests{
  #[test]fn age_boundaries(){for age in ["1","120"]{let mut p=sample();p["biodata"]["age"]=json!(age);assert_eq!(params(&p,&defaults()).unwrap()[6],age.parse::<i32>().unwrap());}}
  #[test]fn expanded_v1_units_valid(){let sql=include_str!("../../../database/009_skm_v1_units.sql");let b:Value=serde_json::from_str(sql.split("$bio$").nth(1).unwrap()).unwrap();assert!(validate_fields(&b));let unit=b.as_array().unwrap().iter().find(|f|f["key"]=="unit").unwrap();assert_eq!(unit["options"].as_array().unwrap().len(),26);for o in unit["options"].as_array().unwrap(){let mut sample=sample();sample["biodata"]["unit"]=o["value"].clone();assert!(params(&sample,&b).is_ok());}}
  #[test]fn hierarchy_validates_parent(){let sql=include_str!("../../../database/010_skm_v1_service_hierarchy.sql");let b:Value=serde_json::from_str(sql.split("$bio$").nth(1).unwrap()).unwrap();assert!(validate_fields(&b));let services=b.as_array().unwrap().iter().find(|f|f["key"]=="service_type").unwrap();assert_eq!(services["options"].as_array().unwrap().len(),26);let mut p=sample();p["biodata"]["unit"]=json!("INSTALASI RAWAT JALAN");p["biodata"]["service_type"]=json!("POLI ANAK");assert!(params(&p,&b).is_ok());p["biodata"]["service_type"]=json!("ICU");assert!(params(&p,&b).is_err());p["biodata"].as_object_mut().unwrap().remove("service_type");assert!(params(&p,&b).is_err());}
+ #[test]fn anonymous_only_stores_service_fields(){
+ let mut p=sample();p["anonymous"]=json!(true);p["biodata"]["name"]=json!("Private");p["biodata"]["phone"]=json!("123456");
+ let result=params(&p,&defaults()).unwrap();assert!(result[2..5].iter().all(Value::is_null));assert!(result[6..9].iter().all(Value::is_null));assert_eq!(result[9],"{}");
+ let saved:Value=serde_json::from_str(result[13].as_str().unwrap()).unwrap();assert_eq!(saved,json!({"unit":"FARMASI","service_date":"2024-02-29"}));
+ p["biodata"]=json!({"unit":"FARMASI","service_date":"2024-02-29"});assert!(params(&p,&defaults()).is_ok());p["biodata"]["service_date"]=json!("");assert!(params(&p,&defaults()).is_err());
+ }
  #[test]fn hidden_and_optional_fields(){let mut f=defaults();f[2]["visible"]=json!(false);let p=params(&sample(),&f).unwrap();assert!(p[6].is_null());assert!(!p[13].as_str().unwrap().contains("\"age\""));}
 }
 
