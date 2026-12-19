@@ -19,3 +19,16 @@
 .activity-controls{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
 .activity-controls label{display:grid;gap:5px;color:#52675d;font-size:12px}
 .activity-controls select{min-width:170px;background:white;border:1px solid #d9e6df;border-radius:8px;padding:10px;color:#16443a;font:inherit;font-weight:600}
+.feedback-item{padding:18px 0;border-top:1px solid #e1e9e5;display:grid;gap:10px;overflow-wrap:anywhere}
+.feedback-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.feedback-status{border-radius:99px;font-size:12px;font-weight:700;padding:5px 10px;background:#fff1d5;color:#805312}
+.feedback-status.progress{background:#e4effc;color:#234b88}
+.feedback-status.done{background:#e1f4e8;color:#176342}
+.feedback-comment{white-space:pre-wrap;color:#25423a;margin:0}
+.feedback-item summary{cursor:pointer;color:#146344;font-size:13px;font-weight:600}
+.feedback-form{display:grid;gap:10px;margin-top:12px;max-width:620px}
+.feedback-form label{display:grid;gap:5px;font-size:13px;font-weight:600}
+.feedback-form select,.feedback-form textarea{font:inherit;padding:10px;border:1px solid #d4e0dc;border-radius:8px;background:white;color:#173b36;width:100%}
+.feedback-form button{justify-self:start}
+
+.skm-admin .skm-single-kpi{grid-template-columns:minmax(0,360px)}

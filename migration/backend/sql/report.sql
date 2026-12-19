@@ -37,11 +37,15 @@ WITH cfg AS (
  THEN (SELECT avg((f.answers->>k.code)::numeric)::float FROM keys k) END AS score
  FROM filtered f
 ), searched AS (
- SELECT * FROM scored WHERE ($7::text<>'feedback' OR nullif(btrim(comment),'') IS NOT NULL)
- AND ($8::text='' OR strpos(lower(CASE WHEN $7='feedback' THEN concat_ws(' ',unit,service_type,comment,day) ELSE concat_ws(' ',id,unit,service_type,education,occupation,gender,age,day) END),lower($8))>0)
+ SELECT scored.*,coalesce(fu.status,'new') AS followup_status,coalesce(fu.note,'') AS followup_note FROM scored
+ LEFT JOIN skm.feedback_followup fu ON $7::text='feedback' AND fu.version=(SELECT version FROM settings) AND fu.response_id=scored.response_id
+ WHERE ($7::text<>'feedback' OR $14::text='' OR coalesce(fu.status,'new')=$14::text)
+ AND ($7::text<>'feedback' OR nullif(btrim(comment),'') IS NOT NULL)
+ AND ($8::text='' OR strpos(lower(CASE WHEN $7='feedback' THEN concat_ws(' ',unit,service_type,comment,day) ELSE concat_ws(' ',scored.id,unit,service_type,education,occupation,gender,age,day) END),lower($8))>0)
 ), items AS (
  SELECT id,response_id::text,to_char(day,'DD/MM/YYYY') AS date,unit,service_type,age,gender,education,occupation,score,
  CASE WHEN $7='feedback' THEN left(comment,4000) END AS comment,
+ CASE WHEN $7='feedback' THEN followup_status END AS followup_status, CASE WHEN $7='feedback' THEN followup_note END AS followup_note,
  CASE WHEN $7='respondents' THEN (SELECT jsonb_object_agg(q->>'code',CASE WHEN jsonb_typeof(answers->(q->>'code'))='number' THEN answers->(q->>'code') END) FROM settings CROSS JOIN LATERAL jsonb_array_elements(questions) q WHERE q->>'type'<>'text') END AS answers
  FROM searched WHERE $7 IN ('respondents','feedback','overview')
  ORDER BY 
@@ -76,12 +80,12 @@ WITH cfg AS (
 ), unit_stats AS (
  SELECT unit,e.key AS code,avg((e.value #>> '{}')::numeric)::float AS mean
  FROM scored CROSS JOIN LATERAL jsonb_each(answers) e
- WHERE score IS NOT NULL AND e.key IN(SELECT code FROM keys) AND jsonb_typeof(e.value)='number'
+ WHERE $7::text IN ('analytics','overview','units') AND score IS NOT NULL AND e.key IN(SELECT code FROM keys) AND jsonb_typeof(e.value)='number'
  GROUP BY unit,e.key
 ), service_stats AS (
  SELECT unit,service_type,e.key AS code,avg((e.value #>> '{}')::numeric)::float AS mean
  FROM scored CROSS JOIN LATERAL jsonb_each(answers) e
- WHERE service_type IS NOT NULL AND score IS NOT NULL AND e.key IN(SELECT code FROM keys) AND jsonb_typeof(e.value)='number'
+ WHERE $7::text IN ('analytics','overview','units') AND service_type IS NOT NULL AND score IS NOT NULL AND e.key IN(SELECT code FROM keys) AND jsonb_typeof(e.value)='number'
  GROUP BY unit,service_type,e.key
 ), stats AS (
  SELECT e.key AS code,avg((e.value #>> '{}')::numeric)::float AS mean
@@ -99,8 +103,8 @@ SELECT jsonb_build_object(
  'units',coalesce((SELECT jsonb_agg(t ORDER BY t.unit) FROM (SELECT unit,count(*) AS total,count(*) FILTER(WHERE score IS NOT NULL) AS valid,(SELECT coalesce(jsonb_object_agg(code,mean),'{}'::jsonb) FROM unit_stats us WHERE us.unit=s.unit) AS means FROM scored s GROUP BY unit) t),'[]'::jsonb),
  'services',coalesce((SELECT jsonb_agg(t ORDER BY t.unit,t.service_type) FROM (SELECT unit,service_type,count(*) AS total,count(*) FILTER(WHERE score IS NOT NULL) AS valid,(SELECT coalesce(jsonb_object_agg(code,mean),'{}'::jsonb) FROM service_stats us WHERE us.unit=s.unit AND us.service_type=s.service_type) AS means FROM scored s WHERE service_type IS NOT NULL GROUP BY unit,service_type) t),'[]'::jsonb),
  'unitOptions',coalesce((SELECT jsonb_agg(unit ORDER BY unit) FROM (SELECT DISTINCT unit FROM source) u),'[]'::jsonb),
- 'trend',coalesce((SELECT jsonb_agg(t ORDER BY label) FROM (SELECT to_char(date_trunc('month',day),'YYYY-MM') label,count(*) total FROM scored WHERE day IS NOT NULL GROUP BY 1 ORDER BY 1 DESC LIMIT 12) t),'[]'::jsonb),
- 'demography',coalesce((SELECT jsonb_agg(t ORDER BY kind,label) FROM (SELECT v.kind,v.label,count(*) total FROM scored CROSS JOIN LATERAL (VALUES ('gender',gender),('education',education),('occupation',occupation),('address',address),('unit',unit),('age',CASE WHEN age IS NULL THEN 'Tidak diisi' WHEN age<1 OR age>120 THEN 'Tidak valid / kosong' WHEN age<=20 THEN '≤20' WHEN age<=30 THEN '21–30' WHEN age<=40 THEN '31–40' WHEN age<=50 THEN '41–50' WHEN age<=60 THEN '51–60' ELSE '>60' END)) v(kind,label) GROUP BY 1,2 UNION ALL
+ 'trend',coalesce((SELECT jsonb_agg(t ORDER BY label) FROM (SELECT to_char(date_trunc('month',day),'YYYY-MM') label,count(*) total FROM scored WHERE $7::text IN ('analytics','overview') AND day IS NOT NULL GROUP BY 1 ORDER BY 1 DESC LIMIT 12) t),'[]'::jsonb),
+ 'demography',coalesce((SELECT jsonb_agg(t ORDER BY kind,label) FROM (SELECT v.kind,v.label,count(*) total FROM scored CROSS JOIN LATERAL (VALUES ('gender',gender),('education',education),('occupation',occupation),('address',address),('unit',unit),('age',CASE WHEN age IS NULL THEN 'Tidak diisi' WHEN age<1 OR age>120 THEN 'Tidak valid / kosong' WHEN age<=20 THEN '≤20' WHEN age<=30 THEN '21–30' WHEN age<=40 THEN '31–40' WHEN age<=50 THEN '41–50' WHEN age<=60 THEN '51–60' ELSE '>60' END)) v(kind,label) WHERE $7::text IN ('analytics','overview','demography') GROUP BY 1,2 UNION ALL
  SELECT field->>'key' AS kind,coalesce(selected.value,'Tidak diisi') AS label,count(*) AS total
  FROM scored s CROSS JOIN settings cfg
  CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(cfg.fields)='array' THEN cfg.fields ELSE '[]'::jsonb END) field
@@ -110,7 +114,7 @@ SELECT jsonb_build_object(
      WHEN 'array' THEN s.profile->(field->>'key') WHEN 'string' THEN jsonb_build_array(s.profile->(field->>'key')) ELSE '[]'::jsonb END) v(value)
    WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(field->'options')='array' THEN field->'options' ELSE '[]'::jsonb END) opt WHERE opt->>'value'=v.value)
  ) selected ON true
- WHERE cfg.version>0 AND field->>'visible'='true' AND field->>'type' IN ('select','radio','multiselect')
+ WHERE $7::text IN ('analytics','overview','demography') AND cfg.version>0 AND field->>'visible'='true' AND field->>'type' IN ('select','radio','multiselect')
  AND field->>'key' NOT IN ('unit','age','gender','address','education','occupation','name','email','phone','service_date','nik','no_rm','medical_record_number')
  GROUP BY 1,2) t),'[]'::jsonb),
   'integrity',coalesce((SELECT jsonb_object_agg(code,mean) FROM (SELECT e.key code,avg((e.value #>> '{}')::numeric)::float mean FROM filtered CROSS JOIN LATERAL jsonb_each(answers) e WHERE jsonb_typeof(e.value)='number' AND e.key IN(SELECT q->>'code' FROM settings CROSS JOIN LATERAL jsonb_array_elements(questions) q WHERE q->>'type'='rating10' OR q->>'group' IN ('Diskriminasi Layanan','Kecurangan Pelayanan','Penerimaan Di Luar Ketentuan','Pungutan Liar','Percaloan')) GROUP BY e.key) i),'{}'::jsonb),

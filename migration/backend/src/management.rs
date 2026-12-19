@@ -12,10 +12,10 @@ const MONITOR_SAVE:&str=include_str!("../sql/admin-monitoring-save.sql");
 const MONITOR_DISABLE:&str=include_str!("../sql/admin-monitoring-disable.sql");
 const MONITOR_READ:&str="SELECT jsonb_build_object('exists',count(*)=1,'enabled',coalesce(bool_or(enabled),false))::text FROM skm.viewer_accounts WHERE username='monitoring'";
 const DRAFT_READ:&str="SELECT jsonb_build_object('questions',questions,'biodata',coalesce(biodata,$2::jsonb))::text FROM skm.form_drafts WHERE id=$1::int";
-const TABLES:[(&str,&str,&str);7]=[
+const TABLES:[(&str,&str,&str);8]=[
  ("public.respondents","id","integer"),("public.survey_responses","id","integer"),
  ("skm.form_versions","version","integer"),("skm.form_drafts","id","integer"),("skm.activation","id","integer"),
- ("skm.submission_receipts","token_id","uuid"),("skm.submissions","id","bigint")];
+ ("skm.submission_receipts","token_id","uuid"),("skm.submissions","id","bigint"),("skm.feedback_followup","id","bigint")];
 fn fail(status:u16,error:&str)->Result<Response>{json_status(json!({"error":error}),status)}
 fn value(raw:&Value)->Option<Value>{serde_json::from_str(raw["rows"].as_array()?.first()?.as_array()?.first()?.as_str()?).ok()}
 fn result_id(raw:&Value)->Option<&str>{raw["rows"].as_array()?.first()?.as_array()?.first()?.as_str()}
@@ -79,6 +79,12 @@ pub async fn handle(req:Request,env:&Env,path:&str)->Result<Response>{
  }
  let db=env.secret("PILOT_MANAGEMENT_DATABASE_URL")?.to_string();
  let (sql,params)=match (path,action){
+ ("/api/admin/feedback","save")=>{
+ let Some(v)=valid_id(&body["version"],true)else{return fail(400,"Versi tidak valid.")};
+ let Some(r)=body["response_id"].as_str().and_then(|s|s.parse::<i64>().ok()).filter(|n|*n>0)else{return fail(400,"Respons tidak valid.")};
+ let Some(s)=body["status"].as_str().filter(|s|matches!(*s,"new"|"progress"|"done"))else{return fail(400,"Status tidak valid.")};
+ let Some(n)=body["note"].as_str().filter(|s|s.chars().count()<=1000)else{return fail(400,"Catatan terlalu panjang.")};
+ ("SELECT skm.save_feedback_followup($1::int,$2::bigint,$3::text,$4::text,$5::bigint)::text",vec![json!(v),json!(r),json!(s),json!(n.trim()),json!(i.id)])},
  ("/api/admin/forms","save")=>{
  let Some(id)=valid_id(&body["draft"],true)else{return fail(400,"Draft tidak valid.")};if !config_valid(&body["questions"],&body["biodata"]){return fail(400,"Periksa konfigurasi pertanyaan dan biodata.")}
  (SAVE,vec![json!(id),json!(body["questions"].to_string()),json!(body["biodata"].to_string())])},

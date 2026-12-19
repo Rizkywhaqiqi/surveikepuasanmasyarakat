@@ -138,7 +138,7 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     }
     if env.var("PILOT_ENABLE_AUTH").map(|v|v.to_string()=="1").unwrap_or(false){
         if req.method()==Method::Post && path=="/api/login" { return auth::login(req,&env).await.or_else(|_|json_status(serde_json::json!({"error":"Layanan autentikasi belum siap."}),503)); }
-        if env.var("PILOT_ENABLE_MANAGEMENT").map(|v|v.to_string()=="1").unwrap_or(false) && matches!(path.as_str(),"/api/admin/forms"|"/api/admin/monitoring"|"/api/admin/backup") {
+        if env.var("PILOT_ENABLE_MANAGEMENT").map(|v|v.to_string()=="1").unwrap_or(false) && matches!(path.as_str(),"/api/admin/forms"|"/api/admin/monitoring"|"/api/admin/backup"|"/api/admin/feedback") {
             return management::handle(req,&env,&path).await.or_else(|_|json_status(serde_json::json!({"error":"Layanan pengelolaan belum siap. Coba lagi."}),503));
         }
         let result=match (req.method(),path.as_str()){

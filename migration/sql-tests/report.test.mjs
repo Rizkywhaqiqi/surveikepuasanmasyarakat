@@ -17,8 +17,10 @@ INSERT INTO skm.form_versions VALUES(1,'[{"code":"a","group":"A","type":"rating4
 UPDATE skm.form_versions SET biodata='[{"key":"visit_type","type":"multiselect","visible":true,"options":[{"value":"first","label":"Pertama"},{"value":"repeat","label":"Ulang"}]},{"key":"email","type":"select","visible":true,"options":[{"value":"synthetic-email-option","label":"Private"}]},{"key":"hidden","type":"select","visible":false,"options":[{"value":"hidden-value","label":"Hidden"}]}]' WHERE version=1;
 INSERT INTO skm.submissions VALUES(1,'farmasi-v1','2026-07-01','FARMASI',23,4,1,'{"address":"PRIVATE ADDRESS","visit_type":["first","first","repeat","unapproved"],"email":"PRIVATE EMAIL","hidden":"hidden-value"}','{"a":4,"b":2,"c":4,"x":1,"comment":"ok"}','PRIVATE NAME','PRIVATE EMAIL'),(2,'skm-v1','2026-07-02','RAWAT JALAN',40,6,2,'{}','{"a":4,"b":2,"c":4,"x":1}','PRIVATE NAME','PRIVATE EMAIL'),(3,'skm-v2','2026-07-01','FARMASI',23,4,1,'{}','{"a":1}','PRIVATE NAME','PRIVATE EMAIL');
 `);
-const run=async({v=0,start='2026-07-01',end='2027-01-01',unit='',tab='overview',q='',offset=0,snapshot=null,sort='date',dir='desc',service_type=''}={})=>{
- const rows=(await db.query(sql,[v,JSON.stringify(legacy.questions),JSON.stringify(legacy.biodata),start,end,unit,tab,q,offset,snapshot,sort,dir,service_type])).rows;
+await db.exec("CREATE ROLE skm_v2_prod_manage_rw; CREATE ROLE skm_v2_prod_report_ro; CREATE ROLE skm_v2_prod_backup_ro;");
+await db.exec(await readFile(new URL("../../database/012_feedback_followup.sql",import.meta.url),"utf8"));
+const run=async({v=0,start='2026-07-01',end='2027-01-01',unit='',tab='overview',q='',offset=0,snapshot=null,sort='date',dir='desc',service_type='',status=''}={})=>{
+ const rows=(await db.query(sql,[v,JSON.stringify(legacy.questions),JSON.stringify(legacy.biodata),start,end,unit,tab,q,offset,snapshot,sort,dir,service_type,status])).rows;
  return JSON.parse(rows[0].result);
 };
 const a=await run(); assert.equal(a.total,3);assert.equal(a.valid,2);assert.equal(a.means['1'],4);assert.equal(a.comments,2);assert.equal(a.units.find(u=>u.unit==='FARMASI').valid,1);assert.equal(a.units.find(u=>u.unit==='FARMASI').means['1'],4);assert.equal(a.records[1].response_id,'10');assert(!JSON.stringify(a.records).includes('PRIVATE'));assert(a.demography.some(r=>r.kind==='address'));assert(!JSON.stringify(a).includes('PRIVATE NAME'));
@@ -30,6 +32,11 @@ console.log('PASS modern version, farmasi alias, integrity exclusion and allowli
 assert.equal((await run({unit:'FARMASI'})).total,2);assert.equal((await run({unit:"' OR 1=1 --"})).total,0);assert.equal((await run({snapshot:'2'})).total,2);assert.equal((await run({tab:'respondents',sort:'id',dir:'asc'})).records[0].response_id,'1');
 console.log('PASS unit parameterization and snapshot');
 const c=await run({tab:'feedback',q:'<script>'});assert.equal(c.matched,1);assert.equal(c.records[0].comment,'<script>test</script>');assert.equal((await run({tab:'respondents',offset:15})).records.length,0);assert.equal((await run({tab:'respondents'})).records[0].comment,null);
+await db.query("SELECT skm.save_feedback_followup(0,1,'done','synthetic note',1)");
+assert.equal((await db.query("SELECT skm.save_feedback_followup(0,999,'done','no',1) AS id")).rows[0].id,null);
+assert.equal((await run({tab:'feedback',status:'done'})).records[0].followup_note,'synthetic note');
+assert.equal((await run({tab:'feedback',status:'new'})).matched,1);
+assert.equal((await run({v:1,tab:'feedback',status:'done'})).matched,0);
 console.log('PASS feedback search, bounded pagination and separated records');
 const tail=await readFile(new URL('../backend/sql/export-rows-tail.sql',import.meta.url),'utf8');
 const exportSql=(sql.split('), searched AS (')[0]+tail).replaceAll('$13','$11');

@@ -7,14 +7,18 @@ const load=name=>readFile(new URL('../backend/sql/'+name+'.sql',import.meta.url)
 const fixture=JSON.parse(await readFile(new URL('../backend/fixtures/legacy-config.json',import.meta.url),'utf8'));
 const q=JSON.stringify(fixture.questions),b=JSON.stringify(fixture.biodata);
 await db.exec(`CREATE EXTENSION pgcrypto; CREATE SCHEMA skm;
+CREATE ROLE skm_v2_prod_manage_rw;
+CREATE TABLE skm.submission_receipts(version int);
+CREATE TABLE skm.submissions(format_version text);
 CREATE TABLE skm.form_versions(version int PRIMARY KEY,questions jsonb,biodata jsonb);
 CREATE TABLE skm.form_drafts(id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,questions jsonb,biodata jsonb,updated_at timestamptz DEFAULT now());
 CREATE TABLE skm.activation(id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,version int,effective_at timestamptz,actor text);
 CREATE TABLE public.admin(id int PRIMARY KEY,username text,password text);
 CREATE TABLE skm.viewer_accounts(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,username text UNIQUE,password text,enabled boolean DEFAULT true,session_version int DEFAULT 0);
 `);
+await db.exec(await readFile(new URL('../../database/008_edit_unused_form_versions.sql',import.meta.url),'utf8'));
 const run=async(name,args=[])=> (await db.query(await load(name),args)).rows;
-const forms=async(draft=null,copy=null)=>JSON.parse(Object.values((await run('admin-forms',[draft,copy,q,b]))[0])[0]);
+const forms=async(draft=null,copy=null)=>JSON.parse(Object.values((await run('admin-forms',[draft,copy,q,b,null]))[0])[0]);
 assert.equal((await forms()).active,0);
 const id=(await run('admin-save-draft',[0,q,b]))[0].id;
 assert.ok(id);assert.equal((await forms(id)).draft,Number(id));assert.equal((await run('admin-save-draft',[id,q,b])).length,1);
@@ -45,3 +49,4 @@ await db.exec("INSERT INTO public.admin VALUES(1,'monitoring','not-a-real-hash')
 assert.equal((await run('admin-monitoring-save',['synthetic-long-pass-3'])).length,0);
 console.log('PASS monitoring bcrypt rotation, disabling revokes sessions, collision rejected');
 await db.close();
+

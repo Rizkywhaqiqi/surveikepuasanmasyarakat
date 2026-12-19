@@ -32,11 +32,11 @@ pub(crate) fn params(url:&Url,today:&str)->Option<Vec<Value>>{
  "custom"=>{let a=get("start");let b=get("end");valid_date(a)?;let(by,bm,bd)=valid_date(b)?;if a>b{return None}(Some(a.to_owned()),Some(next_day(by,bm,bd)))},
  _=>return None};
  let version=if get("version").is_empty(){None}else{Some(get("version").parse::<i32>().ok().filter(|v|*v>=0)?)};
- let section=match get("tab"){""|"overview"=>"overview","analytics"|"demography"|"elements"=>"analytics","respondents"=>"respondents","feedback"=>"feedback",_=>return None};
+ let section=match get("tab"){""|"overview"=>"overview","analytics"=>"analytics","demography"=>"demography","elements"=>"analytics","units"=>"units","report"=>"report","respondents"=>"respondents","feedback"=>"feedback",_=>return None};
  let page=if get("page").is_empty(){1}else{get("page").parse::<u32>().ok().filter(|p|(1..=100000).contains(p))?};
  let snapshot=if get("snapshot").is_empty(){None}else{Some(get("snapshot").parse::<i64>().ok().filter(|n|*n>=0)?.to_string())};
  let legacy:Value=serde_json::from_str(LEGACY).ok()?;
- Some(vec![json!(version),json!(legacy["questions"].to_string()),json!(legacy["biodata"].to_string()),json!(start),json!(end),json!(get("unit").chars().take(150).collect::<String>()),json!(section),json!(get("q").trim().chars().take(150).collect::<String>()),json!((page-1)*15),json!(snapshot),json!(if matches!(get("sort"),"id"|"unit"|"age"|"education"|"occupation"|"score"){get("sort")}else{"date"}),json!(if get("dir")=="asc"{"asc"}else{"desc"}),json!(get("service_type").chars().take(150).collect::<String>())])
+ Some(vec![json!(version),json!(legacy["questions"].to_string()),json!(legacy["biodata"].to_string()),json!(start),json!(end),json!(get("unit").chars().take(150).collect::<String>()),json!(section),json!(get("q").trim().chars().take(150).collect::<String>()),json!((page-1)*15),json!(snapshot),json!(if matches!(get("sort"),"id"|"unit"|"age"|"education"|"occupation"|"score"){get("sort")}else{"date"}),json!(if get("dir")=="asc"{"asc"}else{"desc"}),json!(get("service_type").chars().take(150).collect::<String>()),json!(if matches!(get("status"),"new"|"progress"|"done"){get("status")}else{""})])
 }
 pub(crate) fn metrics(data:&mut Value)->Option<()>{
  let legacy=data["version"].as_u64()?==0;
@@ -85,7 +85,7 @@ pub async fn handle(req:&Request,env:&Env)->Result<Response>{
  let Some(p)=params(&req.url()?,&date)else{return json_status(json!({"error":"Filter tidak valid."}),400)};
  let db=env.secret("PILOT_REPORT_DATABASE_URL")?.to_string();let host=env.var("PILOT_DATABASE_HOST")?.to_string();
  let mut data=neon::report(&db,&host,&p).await.map_err(|_|Error::RustError("Pilot report unavailable".into()))?;
- if identity.role==crate::session::Role::Viewer{if let Some(rows)=data["demography"].as_array_mut(){rows.retain(|r|r["kind"]!="address")}}
+ if identity.role==crate::session::Role::Viewer{if let Some(rows)=data["demography"].as_array_mut(){rows.retain(|r|r["kind"]!="address")}if let Some(rows)=data["records"].as_array_mut(){for r in rows{if let Some(o)=r.as_object_mut(){o.remove("followup_note");}}}}
  metrics(&mut data).ok_or_else(||Error::RustError("Invalid pilot report".into()))?;
  json_status(data,200)
 }

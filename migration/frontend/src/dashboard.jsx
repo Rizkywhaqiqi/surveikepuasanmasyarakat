@@ -5,12 +5,12 @@ import './monitor.css';
 const fmt=n=>n.toLocaleString('id-ID');
 const date=(s,opts)=>new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Pontianak',...opts}).format(new Date(s));
 const stamp=s=>date(s,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' WIB';
-function Feed({items,basis,feedback=false}){
- return <article className="skm-panel"><div className="skm-panel-head"><h2>{feedback?'Masukan terbaru':basis==='service'?'Pelayanan terbaru':'Pengisian terbaru'}</h2></div>
+function Feed({items,basis,feedback=false,version}){
+ return <article className="skm-panel"><div className="skm-panel-head"><h2>{feedback?'Masukan terbaru':basis==='service'?'Pelayanan terbaru':'Pengisian terbaru'}</h2><a href={(feedback?'/admin/feedback':'/admin/respondents')+'?period=all&version='+version}>Lihat semua · SKM v.{version}</a></div>
  {!items.length&&<p>{basis==='submitted'?(feedback?'Belum ada masukan dengan waktu kirim tercatat.':'Belum ada pengisian dengan waktu kirim tercatat.'):(feedback?'Belum ada masukan untuk tanggal pelayanan tercatat.':'Belum ada respons dengan tanggal pelayanan tercatat.')}</p>}
  {items.map(r=><div className="activity-entry" key={r.version+'-'+r.id}>
  <strong>{r.unit||'Unit tidak diisi'}{r.service_type&&r.unit!==r.service_type?' / '+r.service_type:''}</strong>
- <small>SKM v.{r.version} · {basis==='service'?'Pelayanan '+date(r.service_date,{day:'numeric',month:'short',year:'numeric'}):stamp(r.submitted_at)}</small>
+ <small><a href={(feedback?'/admin/feedback':'/admin/respondents')+'?period=all&version='+r.version}>SKM v.{r.version}</a> · {basis==='service'?'Pelayanan '+date(r.service_date,{day:'numeric',month:'short',year:'numeric'}):stamp(r.submitted_at)}</small>
  {feedback&&<p>{r.comment}</p>}
  </div>)}
  </article>
@@ -34,15 +34,15 @@ export default function Dashboard({role}){
    }catch{if(!controller.signal.aborted)setError('Pembaruan gagal. '+(data?'Periksa waktu pembaruan terakhir.':'Silakan coba lagi.'))}
    finally{pending=false;if(!controller.signal.aborted)setBusy(false)}
   }
-  refresh.current=load;void load();const timer=setInterval(load,60000);
+  refresh.current=load;void load();
   document.addEventListener('visibilitychange',load);
-  return ()=>{clearInterval(timer);controller.abort();document.removeEventListener('visibilitychange',load)}
+  return ()=>{controller.abort();document.removeEventListener('visibilitychange',load)}
  },[basis]);
  const service=basis==='service';
  const current=data?.basis===basis?data:null;
  const max=Math.max(1,...(data?.weekly||[]).map(x=>x.total||0));
  return <><header className="skm-top"><span>{role==='viewer'?'Monitoring':'Administrator'} / Dashboard</span>{data&&<span className="skm-pill">SKM v.{data.activeVersion} aktif</span>}</header>
- <section className="skm-main monitor"><div className="skm-heading"><div><h1>Aktivitas survei</h1><p>Semua versi · Berdasarkan {service?'tanggal pelayanan':'waktu kirim'} (WIB)</p></div>
+ <section className="skm-main monitor"><div className="skm-heading"><div><h1>Dashboard monitoring</h1><p>Semua versi · Berdasarkan {service?'tanggal pelayanan':'waktu kirim'} (WIB)</p></div>
  <div className="activity-controls"><label>Dasar tanggal<select value={basis} onChange={e=>{setData(null);setBasis(e.target.value)}}><option value="service">Tanggal pelayanan</option><option value="submitted">Waktu kirim</option></select></label>
  <button className="secondary" disabled={busy} onClick={()=>refresh.current?.()}><RefreshCw size={15}/> {busy?'Memperbarui…':'Perbarui'}</button></div></div>
  {error&&<div role="alert">{error}</div>}
@@ -53,7 +53,7 @@ export default function Dashboard({role}){
  <article className="skm-panel"><div className="skm-panel-head"><h2>{service?'Respons':'Pengisian'} minggu ini</h2><p>Diperbarui {stamp(data.asOf)}</p></div>
  <div className="activity-week">{data.weekly.map(({day,total},i)=><div key={day} className={day===data.today?'current':''}><b>{total===null?'—':fmt(total)}</b><i style={{height:total?Math.max(3,88*total/max):2}}/><span>{['Sen','Sel','Rab','Kam','Jum','Sab','Min'][i]}</span></div>)}</div>
  <p>{service?'Angka mengikuti tanggal pelayanan yang dipilih responden.':'Angka mengikuti waktu survei dikirim ke sistem.'} {service&&data.unknownTime>0?'Data lama tetap dihitung berdasarkan tanggal pelayanan. Gunakan Waktu kirim untuk melihat aktivitas pengiriman sebenarnya.':''}{!service&&data.unknownTime>0?fmt(data.unknownTime)+' respons tanpa waktu kirim tidak masuk hitungan. Pilih Tanggal pelayanan untuk menyertakannya.':''}{service&&data.unknownService>0?' '+fmt(data.unknownService)+' respons tanpa tanggal pelayanan tidak masuk hitungan.':''}</p></article>
- <div className="skm-middle"><Feed items={data.latest} basis={basis}/><Feed items={data.feedback} basis={basis} feedback/></div>
- <div className="skm-panel-head"><a href={'/admin/respondents?period=all&version='+data.activeVersion}>Data responden v.{data.activeVersion}</a><a href={'/admin/feedback?period=all&version='+data.activeVersion}>Kritik dan saran v.{data.activeVersion}</a></div>
+ <div className="skm-middle"><Feed items={data.latest} basis={basis} version={data.activeVersion}/><Feed items={data.feedback} basis={basis} version={data.activeVersion} feedback/></div>
+
  </>}</section></>
 }

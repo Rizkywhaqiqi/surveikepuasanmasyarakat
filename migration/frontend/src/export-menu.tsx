@@ -18,7 +18,7 @@ export default function ExportMenu({params,versions}:{params:string;versions:num
    const reports=[];
    for(const v of multi?versions:[Number(filters.get('version'))]){
     const p=new URLSearchParams(params);
-    for(const k of ['q','page','cursor','part','snapshot','compare'])p.delete(k);
+    for(const k of ['q','page','cursor','part','snapshot','compare','status'])p.delete(k);
     p.set('version',String(v));p.set('format',format);
     const response=await get(p);
     if(format==='summary'){save(await response.blob(),response.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1]??'laporan.csv');return}
