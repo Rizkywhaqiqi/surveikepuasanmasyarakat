@@ -16,3 +16,6 @@
 .answer-line span:last-child{text-align:right}
 .answer-line progress{width:100%;height:12px;accent-color:#186044}
 @media(prefers-reduced-motion:no-preference){.activity-week i{animation:growActivity .35s ease-out;transform-origin:bottom}@keyframes growActivity{from{transform:scaleY(0)}}}
+.activity-controls{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.activity-controls label{display:grid;gap:5px;color:#52675d;font-size:12px}
+.activity-controls select{min-width:170px;background:white;border:1px solid #d9e6df;border-radius:8px;padding:10px;color:#16443a;font:inherit;font-weight:600}

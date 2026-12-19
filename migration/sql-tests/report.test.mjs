@@ -58,10 +58,16 @@ UPDATE public.survey_responses SET submitted_at=now() WHERE id=1;
 UPDATE skm.submissions SET created_at=now() WHERE id IN (1,2);
 INSERT INTO skm.activation(version,effective_at) VALUES (1,now());`);
 const dashboard=await readFile(new URL('../backend/sql/dashboard.sql',import.meta.url),'utf8');
-const activity=JSON.parse((await db.query(dashboard)).rows[0].result);
+const activity=JSON.parse((await db.query(dashboard,['submitted'])).rows[0].result);
 assert.equal(activity.todayCount,3);assert.equal(activity.weekCount,3);assert.equal(activity.monthCount,3);assert.equal(activity.todayFeedback,2);assert.equal(activity.unknownTime,3);assert.equal(activity.activeVersion,1);
 assert.equal(activity.weekly.length,7);assert.equal(activity.weekly.find(d=>d.day===activity.today).total,3);
 assert(!JSON.stringify(activity).includes('PRIVATE'));
-console.log('PASS distribution, invalid ratings, submission time, cross-version totals and feedback');
+await db.exec(`UPDATE public.respondents SET survey_date=(now() AT TIME ZONE 'Asia/Pontianak')::date WHERE id=1;
+UPDATE skm.submissions SET service_date=(now() AT TIME ZONE 'Asia/Pontianak')::date WHERE id=2;`);
+const service=JSON.parse((await db.query(dashboard,['service'])).rows[0].result);
+assert.equal(service.basis,'service');assert.equal(service.todayCount,3);assert.equal(service.unknownTime,3);
+assert(service.latest.some(r=>r.submitted_at===null));
+assert.equal(service.todayFeedback,2);assert(!JSON.stringify(service).includes('PRIVATE'));
+console.log('PASS distribution, invalid ratings, distinct service and submission dates, cross-version totals and feedback');
 await db.close();
 
