@@ -1,7 +1,7 @@
 name: SKM tablet regression (synthetic only)
 on:
   push:
-    branches: [feature/skm-tablet-monitoring-20261219]
+    branches: [feature/skm-tablet-monitoring-20261219, feature/skm-ui-polish]
 permissions:
   contents: read
 jobs:
@@ -34,6 +34,7 @@ jobs:
           sleep 3
           node welcome.mjs
           node tablet.mjs
+          node polish.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
