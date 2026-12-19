@@ -43,9 +43,8 @@ export default function Admin(){
  const label=(kind,value)=>data?.fields?.find(f=>f.key===kind)?.options?.find(o=>String(o.value)===String(value))?.label||value||'—';
  const pages=Math.max(1,Math.ceil((data?.matched||0)/15));
  const snapshot=data?.snapshot;
- return <main className="skm-admin"><Sidebar role={role}/><div className="skm-content"><header className="skm-top"><span className="skm-breadcrumb">{role==='viewer'?'Monitoring':'Administrator'} / {title}</span><span className="skm-pill">Pilot migrasi</span></header><section className="skm-main"><div className="skm-heading"><div><h1>{title}</h1><p>Survei Kepuasan Masyarakat · RSUD Sultan Muhammad Jamaludin I</p></div></div>
+ return <main className="skm-admin"><Sidebar role={role}/><div className="skm-content"><header className="skm-top"><span className="skm-breadcrumb">{role==='viewer'?'Monitoring':'Administrator'} / {title}</span><span className="skm-pill">Pilot migrasi</span></header><section className="skm-main" aria-busy={!data&&!error}><div className="skm-heading"><div><h1>{title}</h1><p>Survei Kepuasan Masyarakat · RSUD Sultan Muhammad Jamaludin I</p></div></div>
  {error&&<article className="skm-panel" role="alert"><p>{error}</p><a href="/admin">Kembali ke dashboard</a></article>}
- {!error&&!data&&<article className="skm-panel" role="status">Memuat data…</article>}
  {data&&<>
  {path!=='/admin/history'&&<p><a className="secondary" href={'/admin/history?'+new URLSearchParams({...Object.fromEntries(qs),version:String(data.version),period,tab:'overview'}).toString()}>Laporan &amp; export</a></p>}
  {path==='/admin/history'&&<ExportMenu params={new URLSearchParams({...Object.fromEntries(qs),version:String(data.version),period}).toString()}/>}

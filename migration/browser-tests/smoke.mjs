@@ -16,14 +16,16 @@ try {
   const page=await browser.newPage({viewport});const errors=[];page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(e.message));
   let role='viewer',submitted=false,modern=false;
   await page.route('**/api/logout',r=>{assert.equal(r.request().method(),'POST');role=null;return r.fulfill({json:{ok:true}})});
-  let holdSession=null;
+  let holdSession=null,holdData=null;
   await page.route('**/api/session',async r=>{if(holdSession)await holdSession;return role?r.fulfill({json:{role,id:'1'}}):r.fulfill({status:401,json:{error:'Silakan login'}})});
   await page.route('**/api/survei/config',r=>r.fulfill({json:{...fixture,questions:modern?modernQuestions:fixture.questions,version:modern?1:0,token:'synthetic-token'}}));
   await page.route('**/api/survei',r=>{const body=r.request().postDataJSON();assert.equal(body.token,'synthetic-token');if(modern){assert.equal(body.biodata.unit,'FARMASI');assert.equal(body.biodata.age,'25');assert.equal(body.answers['2537227'],10);assert.equal(body.answers['2537228'],10);assert.equal(body.answers['2537173'],4);}else{assert.equal(body.answers['1'],4);assert.equal(body.answers['9'],4);}submitted=true;return r.fulfill({status:201,json:{ok:true}})});
-  await page.route('**/api/admin/report?*',r=>{
+  await page.route('**/api/admin/report?*',async r=>{
+   if(holdData)await holdData;
    const tab=new URL(r.request().url()).searchParams.get('tab');
    return r.fulfill({json:{version:0,versions:[0,1],fields:fixture.biodata,total:1,valid:1,comments:1,index:99.9,elements:[{name:'Persyaratan',mean:4,converted:100}],units:[{unit:'FARMASI',total:1,valid:1,index:99.9}],unitOptions:['FARMASI'],trend:[{label:'2026-07',total:1}],demography:[{kind:'age',label:'21–30',total:1}],records:[{response_id:'1',date:'01/07/2026',unit:'FARMASI',age:25,education:'SMA',occupation:'PNS',score:4,comment:tab==='feedback'?'<script>window.injected=true</script>':null}],matched:1,snapshot:'1'}});
   });
+  await page.route('**/api/admin/monitoring',async r=>{if(holdData)await holdData;return r.fulfill({json:{exists:true,enabled:true}})});
   await page.goto(url+'/survei');
   await page.getByRole('heading',{name:'Informasi responden'}).waitFor();
   for(const [name,value] of [['Unit pelayanan','FARMASI'],['Pendidikan','SMA/SMK/sederajat'],['Pekerjaan','PNS'],['Jenis kelamin','perempuan'],['Domisili','Sukadana']])await page.locator('label').filter({hasText:name}).locator('select').selectOption(value);
@@ -50,6 +52,20 @@ try {
     if(route==='/admin')await page.getByRole('heading',{name:heading,exact:true,level:1}).waitFor();
     else await page.getByText('Akses administrator diperlukan.',{exact:true}).waitFor();
   }
+  // Menus render their shell without a visible loading message, even with a delayed data response.
+  for(const [route,heading,done] of [['/admin','Dashboard','Total responden'],['/admin/monitoring','Akun monitoring','Petugas monitoring']]){
+    role=route==='/admin'?'viewer':'admin';let release;holdData=new Promise(resolve=>{release=resolve});
+    await page.goto(url+route,{waitUntil:'domcontentloaded'});
+    try {
+      await page.getByRole('heading',{name:heading,exact:true,level:1}).waitFor();
+      await page.locator('section.skm-main[aria-busy="true"]').waitFor();
+      assert.equal(await page.getByText(/^Memuat(?: data)?…$/).count(),0);
+      assert.equal(await page.getByText(done,{exact:true}).count(),0);
+    } finally {release();holdData=null;}
+    await page.getByText(done,{exact:true}).waitFor();
+    await page.locator('section.skm-main[aria-busy="false"]').waitFor();
+  }
+  role='viewer';
   for(const [path,title] of [['/admin','Dashboard'],['/admin/analytics','Analitik SKM'],['/admin/respondents','Data responden'],['/admin/feedback','Kritik dan saran'],['/admin/history','Riwayat SKM']]){
    await page.goto(url+path);await page.getByRole('heading',{name:title,exact:true,level:1}).waitFor();await page.getByText('Total responden',{exact:true}).waitFor();
    assert.equal(await page.getByText('99,90',{exact:true}).first().isVisible(),true);assert.equal(await page.getByRole('link',{name:'Backup Database'}).count(),0);
