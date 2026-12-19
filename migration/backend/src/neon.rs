@@ -74,7 +74,7 @@ pub async fn report(db:&str,host:&str,params:&[Value])->Result<Value,DatabaseErr
  serde_json::from_str(row[0][0].as_str().ok_or(DatabaseError::Response)?).map_err(|_|DatabaseError::Response)
 }
 fn prepared(statement:&str,params:&[Value])->Result<Value,DatabaseError>{
-    let params:Option<Vec<Value>>=params.iter().map(|p|match p {Value::Null|Value::String(_)=>Some(p.clone()),Value::Number(n)=>Some(Value::String(n.to_string())),_=>None}).collect();
+    let params:Option<Vec<Value>>=params.iter().map(|p|match p {Value::Null|Value::String(_)=>Some(p.clone()),Value::Bool(b)=>Some(Value::String(b.to_string())),Value::Number(n)=>Some(Value::String(n.to_string())),_=>None}).collect();
     Ok(json!({"query":statement,"params":params.ok_or(DatabaseError::Config)?}))
 }
 pub(crate) async fn query(database_url:&str,expected_host:&str,statement:&str,params:&[Value])->Result<Value,DatabaseError>{
@@ -110,6 +110,23 @@ async fn transport(database_url:&str, expected_host:&str, payload:Value,batch:bo
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn report_bindings_for_both_roles() {
+        for tab in ["respondents","feedback","analytics","report","units","demography","overview"] {
+            let url=Url::parse(&format!("https://test.local/api/admin/report?tab={tab}")).unwrap();
+            let mut params=crate::report::params(&url,"2026-12-20").unwrap();
+            assert_eq!(params.len(),18);
+            assert_eq!(params[15],false);
+            for admin in [false,true] {
+                params[15]=json!(admin);
+                let payload=prepared(include_str!("../sql/report.sql"),&params).unwrap();
+                assert_eq!(payload["params"][15],json!(admin.to_string()));
+                assert_eq!(payload["params"][6],tab);
+            }
+        }
+        assert!(prepared("SELECT $1",&[json!({"unexpected":true})]).is_err());
+    }
+
     #[test]
     fn scoped_endpoint_and_no_credentials_in_url() {
         let url="postgresql://pilot:fake@ep-demo.ap-southeast-1.aws.neon.tech/dbsurvei?sslmode=require";

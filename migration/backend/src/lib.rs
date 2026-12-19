@@ -149,7 +149,15 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             (Method::Get,"/api/admin/report") if env.var("PILOT_ENABLE_REPORT").map(|v|v.to_string()=="1").unwrap_or(false)=>Some(report::handle(&req,&env).await),
             _=>None
         };
-        if let Some(result)=result{return result.or_else(|_|json_status(serde_json::json!({"error":"Layanan autentikasi belum siap."}),503))}
+        if let Some(result)=result{
+            let message=match path.as_str() {
+                "/api/admin/report"=> "Laporan belum dapat dimuat. Silakan coba lagi.",
+                "/admin/history/export"=> "Ekspor belum dapat diproses. Silakan coba lagi.",
+                "/api/admin/dashboard"=> "Dashboard belum dapat dimuat. Silakan coba lagi.",
+                _=>"Layanan autentikasi belum siap."
+            };
+            return result.or_else(|_|json_status(serde_json::json!({"error":message}),503))
+        }
     }
     if req.method()==Method::Get && (path=="/admin" || path.starts_with("/admin/")) && path.trim_end_matches('/')!="/admin/login" {
         if !env.var("PILOT_ENABLE_AUTH").map(|v|v.to_string()=="1").unwrap_or(false) {
