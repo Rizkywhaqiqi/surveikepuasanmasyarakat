@@ -17,8 +17,8 @@ INSERT INTO skm.form_versions VALUES(1,'[{"code":"a","group":"A","type":"rating4
 UPDATE skm.form_versions SET biodata='[{"key":"visit_type","type":"multiselect","visible":true,"options":[{"value":"first","label":"Pertama"},{"value":"repeat","label":"Ulang"}]},{"key":"email","type":"select","visible":true,"options":[{"value":"synthetic-email-option","label":"Private"}]},{"key":"hidden","type":"select","visible":false,"options":[{"value":"hidden-value","label":"Hidden"}]}]' WHERE version=1;
 INSERT INTO skm.submissions VALUES(1,'farmasi-v1','2026-07-01','FARMASI',23,4,1,'{"address":"PRIVATE ADDRESS","visit_type":["first","first","repeat","unapproved"],"email":"PRIVATE EMAIL","hidden":"hidden-value"}','{"a":4,"b":2,"c":4,"x":1,"comment":"ok"}','PRIVATE NAME','PRIVATE EMAIL'),(2,'skm-v1','2026-07-02','RAWAT JALAN',40,6,2,'{}','{"a":4,"b":2,"c":4,"x":1}','PRIVATE NAME','PRIVATE EMAIL'),(3,'skm-v2','2026-07-01','FARMASI',23,4,1,'{}','{"a":1}','PRIVATE NAME','PRIVATE EMAIL');
 `);
-const run=async({v=0,start='2026-07-01',end='2027-01-01',unit='',tab='overview',q='',offset=0,snapshot=null,sort='date',dir='desc'}={})=>{
- const rows=(await db.query(sql,[v,JSON.stringify(legacy.questions),JSON.stringify(legacy.biodata),start,end,unit,tab,q,offset,snapshot,sort,dir])).rows;
+const run=async({v=0,start='2026-07-01',end='2027-01-01',unit='',tab='overview',q='',offset=0,snapshot=null,sort='date',dir='desc',service_type=''}={})=>{
+ const rows=(await db.query(sql,[v,JSON.stringify(legacy.questions),JSON.stringify(legacy.biodata),start,end,unit,tab,q,offset,snapshot,sort,dir,service_type])).rows;
  return JSON.parse(rows[0].result);
 };
 const a=await run(); assert.equal(a.total,3);assert.equal(a.valid,2);assert.equal(a.means['1'],4);assert.equal(a.comments,2);assert.equal(a.units.find(u=>u.unit==='FARMASI').valid,1);assert.equal(a.units.find(u=>u.unit==='FARMASI').means['1'],4);assert.equal(a.records[1].response_id,'10');assert(!JSON.stringify(a.records).includes('PRIVATE'));assert(a.demography.some(r=>r.kind==='address'));assert(!JSON.stringify(a).includes('PRIVATE NAME'));
@@ -32,8 +32,8 @@ console.log('PASS unit parameterization and snapshot');
 const c=await run({tab:'feedback',q:'<script>'});assert.equal(c.matched,1);assert.equal(c.records[0].comment,'<script>test</script>');assert.equal((await run({tab:'respondents',offset:15})).records.length,0);assert.equal((await run({tab:'respondents'})).records[0].comment,null);
 console.log('PASS feedback search, bounded pagination and separated records');
 const tail=await readFile(new URL('../backend/sql/export-rows-tail.sql',import.meta.url),'utf8');
-const exportSql=sql.split('), searched AS (')[0]+tail;
-const exportRows=async(part,cursor,snapshot=2)=>JSON.parse(Object.values((await db.query(exportSql,[1,JSON.stringify(legacy.questions),JSON.stringify(legacy.biodata),'2026-07-01','2027-01-01','',part,cursor,500,snapshot])).rows[0])[0]);
+const exportSql=(sql.split('), searched AS (')[0]+tail).replaceAll('$13','$11');
+const exportRows=async(part,cursor,snapshot=2)=>JSON.parse(Object.values((await db.query(exportSql,[1,JSON.stringify(legacy.questions),JSON.stringify(legacy.biodata),'2026-07-01','2027-01-01','',part,cursor,500,snapshot,''])).rows[0])[0]);
 const x=await exportRows('records',0);assert.equal(x.rows.length,2);assert.equal(x.rows[0].answers.x,1);assert.equal(x.rows[0].answers.comment,undefined);assert(!JSON.stringify(x.rows).includes('PRIVATE'));
 assert.equal((await exportRows('records',1)).rows.length,1);
 assert.equal((await exportRows('feedback',0)).rows.length,1);assert.equal((await exportRows('feedback',0)).rows[0].comment,'ok');
@@ -43,5 +43,10 @@ const ages=(await run({v:1})).demography.filter(r=>r.kind==='age');
 assert(ages.some(r=>r.label==='>60'&&Number(r.total)===1));
 assert(ages.some(r=>r.label==='Tidak valid / kosong'&&Number(r.total)===1));
 console.log('PASS age 120 valid in report; 121 invalid');
+await db.exec(`UPDATE skm.form_versions SET biodata='[{"key":"service_type","type":"select","visible":true,"options":[{"value":"POLI ANAK","parent":"RAWAT JALAN"},{"value":"FARMASI","parent":"FARMASI"}]}]' WHERE version=1;
+UPDATE skm.submissions SET biodata=biodata||'{"service_type":"POLI ANAK"}' WHERE id=2;
+UPDATE skm.submissions SET biodata=biodata||'{"service_type":"FARMASI"}' WHERE id=1;`);
+const h=await run({v:1});assert.equal(h.services.length,2);assert.equal(h.services.find(x=>x.service_type==='POLI ANAK').unit,'RAWAT JALAN');assert.equal((await run({v:1,service_type:'POLI ANAK'})).total,1);assert.equal((await run({v:1,unit:'FARMASI',service_type:'POLI ANAK'})).total,0);assert.equal((await run({v:0})).services.length,0);
+console.log('PASS service hierarchy rollups and filtering; legacy untouched');
 await db.close();
 

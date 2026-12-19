@@ -6,7 +6,7 @@ pub const SQL:&str=include_str!("../sql/modern-submission.sql");
 fn len(s:&str)->usize{s.encode_utf16().count()}
 fn bounded(v:&Value,max:usize)->bool{v.as_str().is_some_and(|s|!s.trim().is_empty()&&len(s)<=max)}
 fn core_type(k:&str)->Option<&'static str>{match k{
- "unit"|"education"|"occupation"=>Some("select"),"service_date"=>Some("date"),"age"=>Some("number"),
+ "unit"|"service_type"|"education"|"occupation"=>Some("select"),"service_date"=>Some("date"),"age"=>Some("number"),
  "name"=>Some("text"),"email"=>Some("email"),"phone"=>Some("tel"),"disability"=>Some("multiselect"),_=>None}}
 fn choice_kind(t:&str)->bool{matches!(t,"select"|"radio"|"multiselect")}
 fn max_code(k:&str)->Option<u32>{match k{"education"=>Some(8),"occupation"=>Some(11),"disability"=>Some(4),_=>None}}
@@ -27,6 +27,12 @@ pub fn validate_fields(v:&Value)->bool{
   }
   if choice_kind(t)&&opts.is_empty(){return false}
   if matches!(k,"unit"|"service_date")&&(f["visible"]!=true||f["required"]!=true){return false}
+ }
+ if let Some(service)=fields.iter().find(|f|f["key"]=="service_type"){
+  let Some(unit)=fields.iter().find(|f|f["key"]=="unit")else{return false};
+  if service["required"]!=true||service["visible"]!=true{return false}
+  let u=unit["options"].as_array().unwrap();let c=service["options"].as_array().unwrap();
+  if c.iter().any(|o|!o["parent"].is_string()||!u.iter().any(|p|p["value"]==o["parent"]))||u.iter().any(|p|!c.iter().any(|o|o["parent"]==p["value"])){return false}
  }
  keys.contains("unit")&&keys.contains("service_date")
 }
@@ -75,6 +81,10 @@ fn normalize(fields:&Value,raw:&Value)->Option<Map<String,Value>>{
   }
   out.insert(k.to_owned(),v.clone());
  }
+ if let Some(service)=fields.as_array()?.iter().find(|f|f["key"]=="service_type"&&f["visible"]==true){
+  let unit=out.get("unit")?;let kind=out.get("service_type")?;
+  if !service["options"].as_array()?.iter().any(|o|o["parent"]==*unit&&o["value"]==*kind){return None}
+ }
  Some(out)
 }
 pub fn parameters(input:&Value,id:&str,version:u32,questions:&Value,fields:&Value,stored_questions:&str,stored_fields:Option<&str>)->Result<Vec<Value>,&'static str>{
@@ -102,6 +112,7 @@ mod tests{
  #[test]fn invalid_dynamic_values(){for (k,v) in [("age",json!("121")),("age",json!("0")),("email",json!("bad")),("disability",json!(["1","1"])),("service_date",json!("2025-02-29")),("unit",json!("x")),("education",json!("9"))]{let mut p=sample();p["biodata"][k]=v;assert!(params(&p,&defaults()).is_err(),"{k}");}}
  #[test]fn age_boundaries(){for age in ["1","120"]{let mut p=sample();p["biodata"]["age"]=json!(age);assert_eq!(params(&p,&defaults()).unwrap()[6],age.parse::<i32>().unwrap());}}
  #[test]fn expanded_v1_units_valid(){let sql=include_str!("../../../database/009_skm_v1_units.sql");let b:Value=serde_json::from_str(sql.split("$bio$").nth(1).unwrap()).unwrap();assert!(validate_fields(&b));let unit=b.as_array().unwrap().iter().find(|f|f["key"]=="unit").unwrap();assert_eq!(unit["options"].as_array().unwrap().len(),26);for o in unit["options"].as_array().unwrap(){let mut sample=sample();sample["biodata"]["unit"]=o["value"].clone();assert!(params(&sample,&b).is_ok());}}
+ #[test]fn hierarchy_validates_parent(){let sql=include_str!("../../../database/010_skm_v1_service_hierarchy.sql");let b:Value=serde_json::from_str(sql.split("$bio$").nth(1).unwrap()).unwrap();assert!(validate_fields(&b));let services=b.as_array().unwrap().iter().find(|f|f["key"]=="service_type").unwrap();assert_eq!(services["options"].as_array().unwrap().len(),26);let mut p=sample();p["biodata"]["unit"]=json!("INSTALASI RAWAT JALAN");p["biodata"]["service_type"]=json!("POLI ANAK");assert!(params(&p,&b).is_ok());p["biodata"]["service_type"]=json!("ICU");assert!(params(&p,&b).is_err());p["biodata"].as_object_mut().unwrap().remove("service_type");assert!(params(&p,&b).is_err());}
  #[test]fn hidden_and_optional_fields(){let mut f=defaults();f[2]["visible"]=json!(false);let p=params(&sample(),&f).unwrap();assert!(p[6].is_null());assert!(!p[13].as_str().unwrap().contains("\"age\""));}
 }
 

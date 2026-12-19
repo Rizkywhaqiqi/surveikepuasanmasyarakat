@@ -13,7 +13,7 @@ fn label(fields:&Value,kind:&str,v:&Value)->Value{
 }
 pub(crate) fn rows_sql()->String{
  let prefix=REPORT.split_once("), searched AS (").expect("fixed report CTE").0;
- format!("{prefix}{}",include_str!("../sql/export-rows-tail.sql"))
+ format!("{prefix}{}",include_str!("../sql/export-rows-tail.sql")).replace("$13","$11")
 }
 fn csv_cell(v:&Value)->String{
  let mut s=match v{Value::Null=>String::new(),Value::String(s)=>s.clone(),_=>v.to_string()};
@@ -43,13 +43,15 @@ fn payload(data:&Value,format:&str,p:&[Value],url:&Url,viewer:bool)->Value{
  let category=if legacy{quality(data["index"].as_f64())}else{Value::Null};
  let elements=data["elements"].as_array().cloned().unwrap_or_default();
  let avg=(!elements.is_empty()).then(||elements.iter().try_fold(0.0,|sum,e|Some(sum+e["mean"].as_f64()?)).map(|s|s/elements.len() as f64)).flatten();
- let period=period_title(p,url);let unit=p[5].as_str().unwrap_or("");
+ let period=period_title(p,url);let unit=p[5].as_str().unwrap_or("");let service=p[12].as_str().unwrap_or("");
  let method=if legacy{"Historis: bobot 0,111 per unsur x 25"}else{"Deskriptif: bobot sama per kelompok, bukan IKM resmi"};
- let summary=json!([["Versi",format!("SKM v.{}",data["version"])],["Periode",period],["Unit",if unit.is_empty(){"Semua layanan"}else{unit}],["Responden",data["total"]],["Jawaban lengkap",data["valid"]],["Indeks",data["index"]],["Mutu",category["grade"].as_str().unwrap_or("Deskriptif")],["Kinerja",category["label"].as_str().unwrap_or("Belum ditetapkan")],["Rata-rata unsur",avg],["Kritik dan saran",data["comments"]],["Metode",method]]);
+ let mut summary=json!([["Versi",format!("SKM v.{}",data["version"])],["Periode",period],["Unit",if unit.is_empty(){"Semua layanan"}else{unit}],["Responden",data["total"]],["Jawaban lengkap",data["valid"]],["Indeks",data["index"]],["Mutu",category["grade"].as_str().unwrap_or("Deskriptif")],["Kinerja",category["label"].as_str().unwrap_or("Belum ditetapkan")],["Rata-rata unsur",avg],["Kritik dan saran",data["comments"]],["Metode",method]]);
+ if !service.is_empty(){summary.as_array_mut().unwrap().insert(3,json!(["Jenis layanan",service]));}
  let mut erows=vec![json!(["Unsur","Rata-rata","Konversi","NRR","Kategori"])];
  for e in &elements{erows.push(json!([e["name"],e["mean"],e["converted"],e["mean"].as_f64().map(|v|v*if legacy{0.111}else{1.0/elements.len() as f64}),if legacy{quality(e["converted"].as_f64())["label"].clone()}else{json!("Deskriptif")}]))}
  let questions=data["questions"].as_array().cloned().unwrap_or_default().into_iter().filter(|q|q["type"]!="text").collect::<Vec<_>>();
  let mut raw_header=vec![json!("ID responden"),json!("Tanggal"),json!("Unit"),json!("Usia"),json!("Jenis kelamin"),json!("Pendidikan"),json!("Pekerjaan")];
+ let hierarchy=data["fields"].as_array().is_some_and(|fs|fs.iter().any(|f|f["key"]=="service_type"));if hierarchy{raw_header.insert(3,json!("Jenis layanan"));}
  let mut dictionary=vec![json!(["Kolom","Kode","Kelompok","Pertanyaan"])];
  for(i,q)in questions.iter().enumerate(){raw_header.push(json!(format!("Q{} [{}]",i+1,q["code"].as_str().unwrap_or(""))));dictionary.push(json!([format!("Q{}",i+1),q["code"],q["group"],q["text"]]))}raw_header.push(json!("Skor"));
  let mut groups=[("gender","Jenis kelamin"),("age","Kelompok usia"),("education","Pendidikan"),("occupation","Pekerjaan"),("address","Domisili"),("unit","Unit pelayanan")].into_iter().filter(|(k,_)|!viewer||*k!="address").collect::<Vec<_>>();
@@ -63,10 +65,11 @@ fn payload(data:&Value,format:&str,p:&[Value],url:&Url,viewer:bool)->Value{
  for(k,l)in &groups{for r in data["demography"].as_array().into_iter().flatten().filter(|r|r["kind"]==*k){let name=label(&data["fields"],k,&r["label"]);let n=r["total"].as_f64().unwrap_or(0.0);demo.push(json!({"kind":k,"label":name,"total":n}));demographics.push(json!([l,name,n,if total>0.0{n/total*100.0}else{0.0}]))}}
  let mut units=vec![json!(["Unit","Responden","Jawaban lengkap","Indeks"])];
  for r in data["units"].as_array().into_iter().flatten(){units.push(json!([r["unit"],r["total"],r["valid"],r["index"]]))}
+ let mut services=vec![json!(["Unit/Instalasi","Jenis layanan","Responden","Jawaban lengkap","Indeks"])];for r in data["services"].as_array().into_iter().flatten(){services.push(json!([r["unit"],r["service_type"],r["total"],r["valid"],r["index"]]));}
  json!({"snapshot":data["snapshot"],"format":format,"version":data["version"],"legacy":legacy,"unit":unit,"period":period,"method":method,"category":category,
  "m":{"index":data["index"],"avg":avg,"total":data["total"],"valid":data["valid"],"comments":data["comments"],"elements":elements},
  "summary":summary,"elements":erows,"base":format!("laporan-skm-v{}-{}",data["version"],p[3].as_str().unwrap_or("semua-periode")),
- "questions":questions,"rawHeader":raw_header,"records":[],"raw":[],"demo":demo,"groups":groups,"demographics":demographics,"units":units,"feedback":[],"dictionary":dictionary,"monthly":data["trend"]})
+ "questions":questions,"rawHeader":raw_header,"records":[],"raw":[],"demo":demo,"groups":groups,"demographics":demographics,"units":units,"services":services,"feedback":[],"dictionary":dictionary,"monthly":data["trend"]})
 }
 pub async fn handle(req:&Request,env:&Env)->Result<Response>{
  let Some(identity)=auth::identity(req,env).await?else{return fail(401,"Silakan login.")};
@@ -82,13 +85,14 @@ pub async fn handle(req:&Request,env:&Env)->Result<Response>{
  if !part.is_empty(){
   if !matches!(f,"raw"|"full"|"xlsx")||!matches!(part,"records"|"feedback")||(part=="feedback"&&f!="xlsx")||p[9].is_null()||p[0].is_null(){return fail(400,"Bagian atau snapshot tidak valid.")}
   let cursor=if get("cursor").is_empty(){0}else{match get("cursor").parse::<i64>(){Ok(n) if n>=0=>n,_=>return fail(400,"Cursor tidak valid.")}};
-  p[6]=json!(part);p[7]=json!(cursor);p[8]=json!(500);p.truncate(10);
+  p[6]=json!(part);p[7]=json!(cursor);p[8]=json!(500);p[10]=p[12].clone();p.truncate(11);
   let raw=neon::query(&db,&host,&rows_sql(),&p).await.map_err(|_|Error::RustError("Export unavailable".into()))?;
   let data=row(&raw).ok_or_else(||Error::RustError("Invalid export rows".into()))?;
   let source=data["rows"].as_array().ok_or_else(||Error::RustError("Invalid row list".into()))?;
   let questions=data["questions"].as_array().ok_or_else(||Error::RustError("Invalid questions".into()))?;
-  let rows:Vec<Value>=source.iter().map(|r|if part=="feedback"{json!([r["id"],r["date"],r["unit"],r["score"],r["comment"]])}else if f=="full"{json!({"id":r["id"],"date":r["date"],"unit":r["unit"],"answers":r["answers"]})}else{
+  let rows:Vec<Value>=source.iter().map(|r|if part=="feedback"{json!([r["id"],r["date"],r["unit"],r["score"],r["comment"]])}else if f=="full"{json!({"id":r["id"],"date":r["date"],"unit":r["unit"],"service_type":r["service_type"],"answers":r["answers"]})}else{
    let mut cells=vec![r["id"].clone(),r["date"].clone(),r["unit"].clone(),r["age"].clone(),r["gender"].clone(),label(&data["fields"],"education",&r["education"]),label(&data["fields"],"occupation",&r["occupation"])];
+   if data["fields"].as_array().is_some_and(|fs|fs.iter().any(|f|f["key"]=="service_type")){cells.insert(3,r["service_type"].clone());}
    for q in questions.iter().filter(|q|q["type"]!="text"){cells.push(q["code"].as_str().map(|k|r["answers"][k].clone()).unwrap_or(Value::Null))}cells.push(r["score"].clone());json!(cells)
   }).collect();
   let next=if source.len()==500{source.last().unwrap()["cursor"].clone()}else{Value::Null};
@@ -107,3 +111,4 @@ pub async fn handle(req:&Request,env:&Env)->Result<Response>{
  json_status(out,200)
 }
 #[cfg(test)]mod tests{use super::*;#[test]fn csv_formula_guard(){assert_eq!(csv_cell(&json!("=1+1")),"\"'=1+1\"");assert_eq!(csv_cell(&json!("  +test")),"\"'  +test\"");assert_eq!(csv_cell(&json!("a\"b")),"\"a\"\"b\"");}#[test]fn quality_rounding(){assert_eq!(quality(Some(88.306))["grade"],"A");assert_eq!(quality(Some(76.60))["grade"],"C")}}
+

@@ -36,7 +36,7 @@ pub(crate) fn params(url:&Url,today:&str)->Option<Vec<Value>>{
  let page=if get("page").is_empty(){1}else{get("page").parse::<u32>().ok().filter(|p|(1..=100000).contains(p))?};
  let snapshot=if get("snapshot").is_empty(){None}else{Some(get("snapshot").parse::<i64>().ok().filter(|n|*n>=0)?.to_string())};
  let legacy:Value=serde_json::from_str(LEGACY).ok()?;
- Some(vec![json!(version),json!(legacy["questions"].to_string()),json!(legacy["biodata"].to_string()),json!(start),json!(end),json!(get("unit").chars().take(150).collect::<String>()),json!(section),json!(get("q").trim().chars().take(150).collect::<String>()),json!((page-1)*15),json!(snapshot),json!(if matches!(get("sort"),"id"|"unit"|"age"|"education"|"occupation"|"score"){get("sort")}else{"date"}),json!(if get("dir")=="asc"{"asc"}else{"desc"})])
+ Some(vec![json!(version),json!(legacy["questions"].to_string()),json!(legacy["biodata"].to_string()),json!(start),json!(end),json!(get("unit").chars().take(150).collect::<String>()),json!(section),json!(get("q").trim().chars().take(150).collect::<String>()),json!((page-1)*15),json!(snapshot),json!(if matches!(get("sort"),"id"|"unit"|"age"|"education"|"occupation"|"score"){get("sort")}else{"date"}),json!(if get("dir")=="asc"{"asc"}else{"desc"}),json!(get("service_type").chars().take(150).collect::<String>())])
 }
 pub(crate) fn metrics(data:&mut Value)->Option<()>{
  let legacy=data["version"].as_u64()?==0;
@@ -55,11 +55,12 @@ pub(crate) fn metrics(data:&mut Value)->Option<()>{
  }).collect();
  let means:Vec<Option<f64>>=elements.iter().map(|e|e["mean"].as_f64()).collect();
  data["index"]=json!(scoring::index_from_element_means(&means,legacy));data["elements"]=json!(elements);
- if let Some(units)=data["units"].as_array_mut(){
+ for kind in ["units","services"]{if let Some(units)=data[kind].as_array_mut(){
   for unit in units{
    let means:Vec<Option<f64>>=groups.iter().map(|(_,codes)|codes.iter().try_fold(0.0,|sum,k|Some(sum+unit["means"][k].as_f64()?)).map(|n|n/codes.len() as f64)).collect();
    unit["index"]=json!(scoring::index_from_element_means(&means,legacy));if let Some(o)=unit.as_object_mut(){o.remove("means");}
   }
+ }
  }
  Some(())
 }
@@ -86,3 +87,4 @@ pub(crate) fn js_sys_date()->String{
  #[test]fn filters(){let p=params(&Url::parse("https://test.local/?period=custom&start=2024-02-29&end=2024-02-29").unwrap(),"2026-12-17").unwrap();assert_eq!(p[4],"2024-03-01");assert!(params(&Url::parse("https://test.local/?period=custom&start=2026-02-29&end=2026-03-01").unwrap(),"2026-12-17").is_none());let p=params(&Url::parse("https://test.local/").unwrap(),"2026-12-17").unwrap();assert_eq!(p[3],"2026-07-01");assert_eq!(p[4],"2027-01-01");}
  #[test]fn weighted_groups(){let mut d=json!({"version":1,"questions":[{"code":"a","type":"rating4","group":"A"},{"code":"b","type":"rating4","group":"A"},{"code":"c","type":"rating4","group":"B"},{"code":"d","type":"rating4","group":"Pungutan Liar"}],"means":{"a":4,"b":2,"c":4,"d":1}});metrics(&mut d).unwrap();assert_eq!(d["index"],87.5);}
 }
+

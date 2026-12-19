@@ -68,7 +68,7 @@ pub async fn check_identity(db:&str,host:&str,i:&crate::session::Identity)->Resu
 }
 
 pub async fn report(db:&str,host:&str,params:&[Value])->Result<Value,DatabaseError>{
- if params.len()!=12{return Err(DatabaseError::Config)}
+ if params.len()!=13{return Err(DatabaseError::Config)}
  let raw=query(db,host,include_str!("../sql/report.sql"),params).await?;
  let row=raw["rows"].as_array().filter(|r|r.len()==1).ok_or(DatabaseError::Response)?;
  serde_json::from_str(row[0][0].as_str().ok_or(DatabaseError::Response)?).map_err(|_|DatabaseError::Response)
@@ -120,3 +120,4 @@ mod tests {
         assert!(endpoint(&url.replace("sslmode=require","sslmode=disable"),"ep-demo.ap-southeast-1.aws.neon.tech").is_err());
     }
 }
+
