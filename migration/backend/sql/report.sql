@@ -60,6 +60,19 @@ WITH cfg AS (
  CASE WHEN $11='score' AND $12='asc' THEN score END ASC NULLS LAST,
  CASE WHEN $11='score' AND $12='desc' THEN score END DESC NULLS LAST,
  day DESC NULLS LAST,searched.response_id DESC LIMIT CASE WHEN $7='overview' THEN 5 ELSE 15 END OFFSET $9::int
+), rating_counts AS (
+ SELECT e.key AS code,(e.value#>>'{}')::numeric AS rating,count(*) AS n
+ FROM filtered s CROSS JOIN LATERAL jsonb_each(s.answers) e
+ WHERE $7::text IN ('analytics','overview') AND jsonb_typeof(e.value)='number'
+ GROUP BY 1,2
+), distribution AS (
+ SELECT q->>'code' AS code,jsonb_agg(coalesce(c.n,0) ORDER BY r) AS counts,
+ sum(coalesce(c.n,0)) AS answered,sum(r*c.n)::float/nullif(sum(c.n),0) AS mean
+ FROM settings CROSS JOIN LATERAL jsonb_array_elements(questions) q
+ CROSS JOIN LATERAL generate_series(1,CASE WHEN q->>'type'='rating10' THEN 10 ELSE 4 END) r
+ LEFT JOIN rating_counts c ON c.code=q->>'code' AND c.rating=r
+ WHERE q->>'type' IN ('rating4','rating10') AND $7::text IN ('analytics','overview')
+ GROUP BY 1
 ), unit_stats AS (
  SELECT unit,e.key AS code,avg((e.value #>> '{}')::numeric)::float AS mean
  FROM scored CROSS JOIN LATERAL jsonb_each(answers) e
@@ -79,6 +92,7 @@ WITH cfg AS (
 SELECT jsonb_build_object(
  'version',f.version,'versions',(SELECT jsonb_agg(version ORDER BY version) FROM (SELECT 0 AS version UNION SELECT version FROM skm.form_versions) v),
  'questions',f.questions,'fields',f.fields,
+ 'distribution',coalesce((SELECT jsonb_object_agg(code,to_jsonb(d)) FROM distribution d),'{}'::jsonb),
  'total',(SELECT count(*) FROM scored),'valid',(SELECT count(*) FROM scored WHERE score IS NOT NULL),
  'comments',(SELECT count(*) FROM scored WHERE nullif(btrim(comment),'') IS NOT NULL),
  'means',coalesce((SELECT jsonb_object_agg(code,mean) FROM stats),'{}'::jsonb),
@@ -86,7 +100,7 @@ SELECT jsonb_build_object(
  'services',coalesce((SELECT jsonb_agg(t ORDER BY t.unit,t.service_type) FROM (SELECT unit,service_type,count(*) AS total,count(*) FILTER(WHERE score IS NOT NULL) AS valid,(SELECT coalesce(jsonb_object_agg(code,mean),'{}'::jsonb) FROM service_stats us WHERE us.unit=s.unit AND us.service_type=s.service_type) AS means FROM scored s WHERE service_type IS NOT NULL GROUP BY unit,service_type) t),'[]'::jsonb),
  'unitOptions',coalesce((SELECT jsonb_agg(unit ORDER BY unit) FROM (SELECT DISTINCT unit FROM source) u),'[]'::jsonb),
  'trend',coalesce((SELECT jsonb_agg(t ORDER BY label) FROM (SELECT to_char(date_trunc('month',day),'YYYY-MM') label,count(*) total FROM scored WHERE day IS NOT NULL GROUP BY 1 ORDER BY 1 DESC LIMIT 12) t),'[]'::jsonb),
- 'demography',coalesce((SELECT jsonb_agg(t ORDER BY kind,label) FROM (SELECT v.kind,v.label,count(*) total FROM scored CROSS JOIN LATERAL (VALUES ('gender',gender),('education',education),('occupation',occupation),('address',address),('unit',unit),('age',CASE WHEN age IS NULL OR age<0 OR age>120 THEN 'Tidak valid / kosong' WHEN age<=20 THEN '≤20' WHEN age<=30 THEN '21–30' WHEN age<=40 THEN '31–40' WHEN age<=50 THEN '41–50' WHEN age<=60 THEN '51–60' ELSE '>60' END)) v(kind,label) GROUP BY 1,2 UNION ALL
+ 'demography',coalesce((SELECT jsonb_agg(t ORDER BY kind,label) FROM (SELECT v.kind,v.label,count(*) total FROM scored CROSS JOIN LATERAL (VALUES ('gender',gender),('education',education),('occupation',occupation),('address',address),('unit',unit),('age',CASE WHEN age IS NULL OR age<1 OR age>120 THEN 'Tidak valid / kosong' WHEN age<=20 THEN '≤20' WHEN age<=30 THEN '21–30' WHEN age<=40 THEN '31–40' WHEN age<=50 THEN '41–50' WHEN age<=60 THEN '51–60' ELSE '>60' END)) v(kind,label) GROUP BY 1,2 UNION ALL
  SELECT field->>'key' AS kind,coalesce(selected.value,'Tidak diisi') AS label,count(*) AS total
  FROM scored s CROSS JOIN settings cfg
  CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(cfg.fields)='array' THEN cfg.fields ELSE '[]'::jsonb END) field

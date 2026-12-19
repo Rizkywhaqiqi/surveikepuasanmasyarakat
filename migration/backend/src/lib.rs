@@ -145,6 +145,7 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             (Method::Post,"/api/logout")=>Some(auth::logout(&req)),
             (Method::Get,"/api/session")=>Some(auth::whoami(&req,&env).await),
             (Method::Get,"/admin/history/export") if env.var("PILOT_ENABLE_REPORT").map(|v|v.to_string()=="1").unwrap_or(false)=>Some(export::handle(&req,&env).await),
+            (Method::Get,"/api/admin/dashboard") if env.var("PILOT_ENABLE_REPORT").map(|v|v.to_string()=="1").unwrap_or(false)=>Some(report::dashboard(&req,&env).await),
             (Method::Get,"/api/admin/report") if env.var("PILOT_ENABLE_REPORT").map(|v|v.to_string()=="1").unwrap_or(false)=>Some(report::handle(&req,&env).await),
             _=>None
         };
@@ -185,3 +186,4 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
 
 #[cfg(feature = "lean-config")]
 mod lean_config;
+

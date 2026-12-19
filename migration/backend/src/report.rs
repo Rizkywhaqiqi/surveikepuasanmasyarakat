@@ -64,6 +64,16 @@ pub(crate) fn metrics(data:&mut Value)->Option<()>{
  }
  Some(())
 }
+pub async fn dashboard(req:&Request,env:&Env)->Result<Response>{
+ let Some(_)=auth::identity(req,env).await?else{return json_status(json!({"error":"Silakan login."}),401)};
+ let limiter=env.get_binding::<RateLimiter>("REPORT_LIMITER")?;
+ let key=req.headers().get("cf-connecting-ip")?.unwrap_or_else(||"unknown".into());
+ if !limiter.limit(key).await?.success{return json_status(json!({"error":"Terlalu banyak permintaan."}),429)}
+ let db=env.secret("PILOT_REPORT_DATABASE_URL")?.to_string();let host=env.var("PILOT_DATABASE_HOST")?.to_string();
+ let raw=neon::query(&db,&host,include_str!("../sql/dashboard.sql"),&[]).await.map_err(|_|Error::RustError("Dashboard unavailable".into()))?;
+ let data:Value=raw["rows"][0][0].as_str().and_then(|s|serde_json::from_str(s).ok()).ok_or_else(||Error::RustError("Invalid dashboard".into()))?;
+ json_status(data,200)
+}
 pub async fn handle(req:&Request,env:&Env)->Result<Response>{
  let Some(identity)=auth::identity(req,env).await?else{return json_status(json!({"error":"Silakan login."}),401)};
  let limiter=env.get_binding::<RateLimiter>("REPORT_LIMITER")?;

@@ -48,5 +48,20 @@ UPDATE skm.submissions SET biodata=biodata||'{"service_type":"POLI ANAK"}' WHERE
 UPDATE skm.submissions SET biodata=biodata||'{"service_type":"FARMASI"}' WHERE id=1;`);
 const h=await run({v:1});assert.equal(h.services.length,2);assert.equal(h.services.find(x=>x.service_type==='POLI ANAK').unit,'RAWAT JALAN');assert.equal((await run({v:1,service_type:'POLI ANAK'})).total,1);assert.equal((await run({v:1,unit:'FARMASI',service_type:'POLI ANAK'})).total,0);assert.equal((await run({v:0})).services.length,0);
 console.log('PASS service hierarchy rollups and filtering; legacy untouched');
+const dist=await run({tab:'analytics'});
+assert.deepEqual(dist.distribution['1'].counts,[0,0,0,2]);
+assert.equal(dist.distribution['2'].answered,3);
+assert.equal(b.distribution.x.mean,1);
+await db.exec(`ALTER TABLE public.survey_responses ADD COLUMN submitted_at timestamptz;
+ALTER TABLE skm.submissions ADD COLUMN created_at timestamptz;
+UPDATE public.survey_responses SET submitted_at=now() WHERE id=1;
+UPDATE skm.submissions SET created_at=now() WHERE id IN (1,2);
+INSERT INTO skm.activation(version,effective_at) VALUES (1,now());`);
+const dashboard=await readFile(new URL('../backend/sql/dashboard.sql',import.meta.url),'utf8');
+const activity=JSON.parse((await db.query(dashboard)).rows[0].result);
+assert.equal(activity.todayCount,3);assert.equal(activity.weekCount,3);assert.equal(activity.monthCount,3);assert.equal(activity.todayFeedback,2);assert.equal(activity.unknownTime,3);assert.equal(activity.activeVersion,1);
+assert.equal(activity.weekly.length,7);assert.equal(activity.weekly.find(d=>d.day===activity.today).total,3);
+assert(!JSON.stringify(activity).includes('PRIVATE'));
+console.log('PASS distribution, invalid ratings, submission time, cross-version totals and feedback');
 await db.close();
 

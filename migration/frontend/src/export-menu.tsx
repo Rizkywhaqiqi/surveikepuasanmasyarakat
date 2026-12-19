@@ -1,9 +1,52 @@
-'use client';
-import {useState,useRef} from 'react';
+import React,{useState,useRef} from 'react';
 import {ArrowDownToLine} from 'lucide-react';
 function save(blob:Blob,name:string){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
-export default function ExportMenu({params}:{params:string}){const [busy,setBusy]=useState('');const [error,setError]=useState('');const lock=useRef(false);
-async function run(format:string){if(lock.current)return;lock.current=true;setBusy(format);setError('');try{const url='/admin/history/export?'+params+'&format='+format;const r=await fetch(url,{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw new Error(r.status===401?'Sesi berakhir. Silakan login kembali.':'Gagal mengambil data laporan (HTTP '+r.status+').');if(format==='summary'){const blob=await r.blob();save(blob,r.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1]??'laporan.csv')}else{if(!r.headers.get('content-type')?.includes('application/json'))throw Error('Versi laporan belum siap. Muat ulang halaman.');const data=await r.json();
-async function pages(part:string){const rows:any[]=[];let cursor:string|null='0';while(cursor!==null){const response:Response=await fetch(url+'&version='+encodeURIComponent(data.version)+'&part='+part+'&snapshot='+encodeURIComponent(data.snapshot)+'&cursor='+encodeURIComponent(cursor),{credentials:'same-origin',cache:'no-store'});if(!response.ok)throw Error('Gagal mengambil bagian laporan (HTTP '+response.status+').');const batch:{rows:any[];next:string|null}=await response.json();rows.push(...batch.rows);cursor=batch.next;}return rows}
-if(format==='raw'){const rows=await pages('records');const cell=(v:unknown)=>{let s=String(v??'');if(/^[\s]*[=+@-]/.test(s)||/^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};save(new Blob(['\uFEFF'+[data.rawHeader,...rows].map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),data.base+'-data.csv')}else{if(format==='full')data.records=await pages('records');if(format==='xlsx'){data.raw=await pages('records');data.feedback=await pages('feedback')}const {generate}=await import('../../../app/admin/history/generate-report');await generate(data)}}}catch(e){setError(e instanceof Error?e.message:'Export gagal. Coba kembali.')}finally{setBusy('');lock.current=false}}
-return <div><details className="hist-export"><summary className="hist-button solid"><ArrowDownToLine size={18}/> {busy?'Memproses laporan…':'Export laporan'}</summary><div>{[['pdf','PDF ringkas'],['full','PDF lengkap + lampiran'],['xlsx','Excel — data & analitik'],['raw','CSV — data mentah'],['summary','CSV — ringkasan']].map(([f,l])=><button type="button" className="hist-button" key={f} disabled={!!busy} onClick={()=>void run(f)}>{busy===f?'Memproses…':l}</button>)}</div></details><span role="status" aria-live="polite">{busy?'Laporan sedang dibuat di perangkat Anda.':''}</span>{error&&<p role="alert" className="hist-error">{error}</p>}</div>}
+async function get(params:URLSearchParams){
+ const r=await fetch('/admin/history/export?'+params,{credentials:'same-origin',cache:'no-store'});
+ if(!r.ok)throw Error(r.status===401?'Sesi berakhir. Silakan login kembali.':'Laporan gagal dimuat (HTTP '+r.status+'). Coba lagi.');
+ return r;
+}
+export default function ExportMenu({params,versions}:{params:string;versions:number[]}){
+ const [busy,setBusy]=useState(''),[error,setError]=useState('');const lock=useRef(false);
+ const filters=new URLSearchParams(params);
+ const scoped=!!(filters.get('unit')||filters.get('service_type'));
+ async function run(id:string){
+  if(lock.current)return;
+  lock.current=true;setBusy(id);setError('');
+  try{
+   const multi=id.startsWith('all-'),format=id.replace('all-','');
+   const reports=[];
+   for(const v of multi?versions:[Number(filters.get('version'))]){
+    const p=new URLSearchParams(params);
+    for(const k of ['q','page','cursor','part','snapshot','compare'])p.delete(k);
+    p.set('version',String(v));p.set('format',format);
+    const response=await get(p);
+    if(format==='summary'){save(await response.blob(),response.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1]??'laporan.csv');return}
+    const data=await response.json();
+    if(data.version!==v)throw Error('Versi laporan berubah. Silakan muat ulang.');
+    p.set('snapshot',String(data.snapshot));
+    async function pages(part:string){
+     const rows:any[]=[];let cursor:string|null='0';p.set('part',part);
+     while(cursor!==null){p.set('cursor',cursor);const batch=await (await get(p)).json();rows.push(...batch.rows);cursor=batch.next}
+     if(rows.length!==(part==='records'?data.m.total:data.m.comments))throw Error('Data berubah saat ekspor. Ulangi unduhan.');
+     return rows;
+    }
+    if(format==='raw'){
+     const rows=await pages('records');const cell=(v:unknown)=>{let s=String(v??'');if(/^[\s]*[=+@-]/.test(s)||/^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
+     save(new Blob(['\uFEFF'+[data.rawHeader,...rows].map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),data.base+'-data.csv');return
+    }
+    if(format==='full')data.records=await pages('records');
+    if(format==='xlsx'&&data.m.total){data.raw=await pages('records');if(data.m.comments)data.feedback=await pages('feedback')}
+    reports.push(data);
+   }
+   const {generate}=await import('../../../app/admin/history/generate-report');
+   await generate(reports[0],reports.slice(1));
+  }catch(e){setError(e instanceof Error?e.message:'Ekspor gagal. Coba kembali.')}finally{setBusy('');lock.current=false}
+ }
+ const buttons=(choices:string[][])=>choices.map(([f,l])=><button type="button" className="hist-button" key={f} disabled={!!busy} onClick={()=>void run(f)}>{busy===f?'Memproses…':l}</button>);
+ return <div><details className="hist-export"><summary className="hist-button solid"><ArrowDownToLine size={18}/> {busy?'Memproses laporan…':'Ekspor laporan'}</summary><div style={{maxHeight:'70vh',overflowY:'auto'}}>
+ <small>SKM v.{filters.get('version')} · seluruh hasil filter pelayanan, tanpa pencarian</small>
+ {buttons([['pdf','PDF ringkas'],['full','PDF lengkap + lampiran'],['xlsx','Excel — data & analitik'],['raw','CSV — data mentah'],['summary','CSV — ringkasan']])}
+ {versions.length>1&&<><small>{scoped?'Pilih semua unit dan jenis layanan untuk ekspor lintas versi.':'Semua versi · periode yang sama'}</small>{!scoped&&buttons([['all-xlsx','Excel lintas versi'],['all-pdf','PDF lintas versi']])}</>}
+ </div></details><span role="status">{busy?'Laporan sedang dibuat di perangkat Anda.':''}</span>{error&&<p role="alert" className="hist-error">{error}</p>}</div>
+}
