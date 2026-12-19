@@ -13,9 +13,8 @@ import module from './index_bg.wasm';
 import { initSync, fetch } from './index.js';
 import leanModule from './lean_bg.wasm';
 import {initSync as initLean, config_query, render_config} from './lean.js';
-let fullReady = false;
-// Eagerly initialize only the 122 KB Rust config core at isolate startup.
-// The full administrative runtime is still lazy.
+// Initialize once per isolate, before serving the first admin request or submission.
+initSync({module});
 initLean({module:leanModule});
 const configBody = JSON.stringify({query:config_query(),params:[]});
 const headers = {'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
@@ -87,7 +86,15 @@ export default {
       return Response.json({ok:true,service:'skm-pilot',surveyConfigEnabled:enabled,submissionEnabled:enabled&&env.PILOT_ENABLE_SUBMISSION==='1',modernEnabled:enabled&&env.PILOT_ENABLE_MODERN==='1',databaseReady:false,productionReady:false},{headers});
     }
     if (request.method==='GET' && path==='/api/survei/config' && env.PILOT_ENABLE_SURVEY_CONFIG==='1') return config(request,env);
-    if (!fullReady) { initSync({module}); fullReady = true; }
+    // The public login shell has no session or data. Authenticated pages
+    // and every API operation still go through the Rust request handlers.
+    if (request.method==='GET' && path.replace(/\/+$/, '')==='/admin/login') {
+      return env.ASSETS.fetch(new URL('/',request.url).href).then(response=>{
+        const h = new Headers(response.headers);
+        h.set('Cache-Control','private, no-store');
+        return securePage(new Response(response.body,{status:response.status,headers:h}));
+      });
+    }
     const adapted = Object.create(env);
     for (const name of names) {
       const binding = env[name];
