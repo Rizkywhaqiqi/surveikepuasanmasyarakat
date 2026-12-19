@@ -1,4 +1,5 @@
 'use client';
+import Welcome from '../welcome';
 import {useState,useRef,useEffect} from 'react';import {UserRound,EyeOff,Maximize,Minimize,ArrowRight,ArrowLeft,CheckCircle} from 'lucide-react';import type {Question} from '@/lib/forms';import {validateBio,todayWib,anonymousFields,withoutIdentity,type BioField,type BioValue} from '@/lib/biodata';import BioFields,{AgeSelect} from './bio-fields';
 const units=["RANAP BEDAH ANAK","RANAP PENYAKIT DALAM","NIFAS","VK","RADIOLOGI","RAWAT JALAN","FARMASI"];
 const oldEdu=['SD/MI','SMP/MTs/sederajat','SMA/SMK/sederajat','D1/D3','D4/S1','S2 atau lebih'],oldJobs=['PNS','TNI/POLRI','Pegawai Swasta','Wirausaha/Swasta','Pelajar/Mahasiswa','Lainnya'],addresses=['Kepulauan Karimata','Pulau Maya','Seponti','Simpang Hilir','Sukadana','Teluk Batang','Luar Kota'];
@@ -18,9 +19,9 @@ function Face({i}:{i:number}){
 }
 export default function Survey({version,questions,token,biodata}:{version:number,questions:Question[],token:string,biodata:BioField[]}){
  const old=version===0, root=useRef<HTMLDivElement>(null), heading=useRef<HTMLHeadingElement>(null)
- const [step,S]=useState(new URLSearchParams(location.search).has("start")?(version===0?0:-1):-2),[anonymous,mode]=useState(false),[large,L]=useState(false)
+ const [step,S]=useState(new URLSearchParams(location.search).has("start")?(version===0?0:-1):-2),[anonymous,mode]=useState(false),[large,L]=useState(()=>new URLSearchParams(location.search).has('besar'))
  const [warning,W]=useState(false)
- const [full,F]=useState(false),[busy,B]=useState(false),[error,E]=useState(''),[done,T]=useState(false)
+ const [full,F]=useState(()=>!!document.fullscreenElement),[busy,B]=useState(false),[error,E]=useState(''),[done,T]=useState(false)
  const [answers,A]=useState<Record<string,string|number>>({})
  const fields=anonymousFields(old?historical:biodata,anonymous).filter(f=>f.visible).map(f=>!old&&!anonymous&&['name','email','phone'].includes(f.key)?{...f,required:true}:f).sort((a,b)=>(order.includes(a.key)?order.indexOf(a.key):99)-(order.includes(b.key)?order.indexOf(b.key):99))
  const [bio,SB]=useState<Record<string,BioValue>>(()=>{
@@ -68,7 +69,8 @@ export default function Survey({version,questions,token,biodata}:{version:number
    finally{sending.current=false;B(false)}
  }
  const start=()=>move(old?0:-1)
- const title=step===-2?'Survei Kepuasan Masyarakat':step===-1?'Pilih metode pengisian':q?q.text:step===0?'Informasi pelayanan':'Biodata Anda'
+ if(step===-2)return <Welcome large={large} resize={()=>L(!large)} start={start}/>
+ const title=step===-1?'Pilih metode pengisian':q?q.text:step===0?'Informasi pelayanan':'Biodata Anda'
  return <div ref={root} className={'tablet '+(large?'large ':'')+(full?'fullscreen':'')}>
  <header><div className="brand"><img width="36" src="/logo-kayong-utara.webp" alt=""/>RSUD Sultan Muhammad Jamaludin I</div>
  <button aria-label="Teks besar" aria-pressed={large} onClick={()=>L(!large)}>Aa</button>
@@ -79,7 +81,7 @@ export default function Survey({version,questions,token,biodata}:{version:number
  {step>=0&&<><b>{q?'Pertanyaan '+(step-pages+1)+' dari '+questions.length+' · '+q.group:'Informasi · '+(step+1)+' dari '+pages}</b>
  <progress aria-label="Progres pengisian" value={step+Number(!!q&&!!answers[q.code])} max={last+1}/></>}
  <h1 ref={heading} tabIndex={-1}>{title}</h1>
- {step===-2?<><p>Suara Anda membantu kami memperbaiki pelayanan.</p><button className="go" onClick={start}>Mulai Survei <ArrowRight/></button></>:step===-1?
+ {step===-1?
  <div className="identity">{[true,false].map(a=><button key={String(a)} onClick={()=>{mode(a);if(a)SB(withoutIdentity);move(0)}}>{a?<EyeOff/>:<UserRound/>}<strong>{a?'Anonim':'Non-Anonim'}</strong><small>{a?'Tanpa nama, email, dan nomor telepon. Biodata lainnya tetap diisi.':'Mengisi biodata lengkap.'}</small></button>)}</div>:
  <form autoComplete="off" onSubmit={e=>{e.preventDefault();void next()}}>
  <fieldset key={step} disabled={busy} className="slide">

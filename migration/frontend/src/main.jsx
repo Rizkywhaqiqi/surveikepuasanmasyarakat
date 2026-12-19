@@ -2,7 +2,8 @@ import React, { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../../app/globals.css';
 
-const Home = lazy(() => import('../../../app/page.tsx'));
+import Welcome from '../../../app/welcome';
+import '../../../app/welcome.css';
 const Survey = lazy(() => import('../../../app/survei/survey-loader.tsx'));
 const AdminShell = lazy(() => import('./admin-shell.jsx'));
 const Login = lazy(() => import('../../../app/admin/login/page.tsx'));
@@ -16,7 +17,14 @@ function Unavailable() {
 }
 function App() {
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
-  const Page = pathname === '/' ? Home : pathname === '/survei' ? Survey : pathname === '/admin/login' ? Login : pathname === '/admin' || pathname.startsWith('/admin/') ? AdminShell : Unavailable;
+  const [started,begin]=React.useState(false)
+  const [large,resize]=React.useState(false)
+  if(pathname==='/'&&!started)return <Welcome large={large} resize={()=>resize(!large)} start={()=>{
+    history.pushState(null,'','/survei?start=1'+(large?'&besar=1':''))
+    window.addEventListener('popstate',()=>location.reload(),{once:true})
+    begin(true)
+  }}/>
+  const Page = pathname === '/survei' ? Survey : pathname === '/admin/login' ? Login : pathname === '/admin' || pathname.startsWith('/admin/') ? AdminShell : Unavailable;
   return <Suspense fallback={<main className="survey-wrap" aria-busy="true" aria-label="Memuat halaman"/>}><Page /></Suspense>;
 }
 // Revalidate protected UI when a browser restores it from the back/forward cache.
