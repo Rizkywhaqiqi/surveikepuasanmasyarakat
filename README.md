@@ -37,8 +37,9 @@ npm ci --prefix migration/sql-tests
 npm test --prefix migration/sql-tests
 npm ci --prefix migration/browser-tests
 (cd migration/browser-tests && npx playwright install --with-deps chromium --only-shell)
-npm run preview -- --host 127.0.0.1 --port 4207
-# Terminal terpisah: node migration/browser-tests/{welcome,tablet,polish}.mjs (jalankan satu per satu)
+npm run preview --prefix migration/frontend -- --host 127.0.0.1 --port 4207
+# Terminal terpisah:
+(cd migration/browser-tests && node welcome.mjs && node tablet.mjs && node polish.mjs)
 ```
 Gunakan workflow GitHub untuk hasil `verify` dan `package` sukses, screenshot, SHA256SUMS. Jangan memakai data responden asli, akun production atau melakukan POST uji ke situs production. Build/paket tidak mengubah Cloudflare atau Neon.
 
