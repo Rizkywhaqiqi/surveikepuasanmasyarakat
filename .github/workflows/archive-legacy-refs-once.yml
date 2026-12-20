@@ -1,4 +1,4 @@
-name: Archive verified historical refs (one-time)
+name: Finalize archived branches (one-time)
 on:
   push:
     branches: [maintenance/archive-legacy-refs-20261220]
@@ -7,69 +7,28 @@ permissions:
   contents: write
   pull-requests: read
 jobs:
-  archive:
+  finalize:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Verify and preserve historical branches
+      - name: Verify main and remove only completed maintenance refs
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
         run: |
           set -euo pipefail
-          cat > /tmp/skm-refs <<'EOF'
-          0adbccda90a8997ca143a33447a7c9ba1edcbd89 feature/skm-monitoring-role
-          7fe27e22fa2a6f4ae0421cedac306c81d05ce520 feature/skm-tablet-monitoring-20261219
-          6229a1aa80ffbf5bba141ceb15cb4393495d7adb feature/skm-ui-polish
-          4d1da49c289370cfacdf542bd6896dce6382e2f2 fix/db-client-export-20261217
-          fae9c673665c278cff84629057ddb9c1e651f782 fix/performance-runtime-audit
-          3cd0165e913162484cd55b5306473f5aabcc62b7 hardening/worker-stability
-          d1c187879bc5e968115ae34b3a4b30dd6af38015 migration/neon-cloudflare
-          ca16d703b91bb87758bc86904d8c97dac35078e2 migration/react-vite-rust
-          97b09983bc18855f7e25a0e0c9af4d778682fd45 release/client-report-export
-          583f6e1cdaad9a19dca8ab5d5771098373b90d92 release/skm-2.0
-          957636862b8d858c014b1a26b7af2dd3ffe39667 release/skm-admin-login-redesign
-          157fdaab31dd9fae1e3fdbae8cdb62cc38811cbf release/skm-demographic-charts
-          0bd78bdc7cedb3a4484d069f45dde081a9e2a8ec release/skm-hospital-theme
-          dbdf15e5f3e1c6ec4eb114537440d2cf7a7af137 release/skm-kiosk-home
-          8129b4d7276c35109da6b3ccf19ef82fd0f1fda9 release/skm-kiosk-polish
-          1e676573b992cec6d70e0043c63e39ed69f81750 release/skm-operational-hardening
-          10f1451f2c4b41eff19578ada0f8c8216526008d release/skm-performance
-          0d82840a91b12b97589d3e817e385b6553602af6 release/skm-period-report-title
-          dd6af85e5a54935c9d4cdabfdbe22ad1f94a589a release/skm-pie-semester
-          715b0dd6abd7fa0cd598378d1b97b4e5cd08f54d release/skm-scheduled-activation
-          e7c56c0c6444b3fa10d44f1c26e2a4e3595883e1 release/skm-sql-backup
-          137e174b6f67b1c321bba0cfef031eb8baddb718 release/skm-worker-hostname
-          b2588de0125a9bc9f49d0f80f22a9be8bc3c2d69 release/v1-nextjs
-          EOF
+          main="664e2539f5d0c7ca534226b3426ce41fc7798d7a"
+          candidate=refs/heads/maintenance/production-consolidation
+          work=refs/heads/maintenance/archive-legacy-refs-20261220
+          tag=refs/tags/archive/2026-12-20/maintenance/archive-legacy-refs
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$main"
+          test "$(git ls-remote origin "$candidate" | cut -f1)" = "$main"
+          test "$(git ls-remote origin "$work" | cut -f1)" = "$GITHUB_SHA"
           test "$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '.[].number' | wc -l)" = 0
-          main_before="$(git ls-remote origin refs/heads/main | cut -f1)"
-          test "$main_before" = "6229a1aa80ffbf5bba141ceb15cb4393495d7adb"
-          tags=()
-          leases=()
-          deletes=()
-          while read -r sha branch; do
-            test "$branch" != main
-            ref="refs/heads/$branch"
-            tag="refs/tags/archive/2026-12-20/$branch"
-            test "$(git ls-remote origin "$ref" | cut -f1)" = "$sha"
-            existing="$(git ls-remote origin "$tag" | cut -f1)"
-            if [ -n "$existing" ]; then test "$existing" = "$sha"; else tags+=("$sha:$tag"); fi
-            deletes+=(":$ref")
-            leases+=("--force-with-lease=$ref:$sha")
-          done < /tmp/skm-refs
-          if [ "${#tags[@]}" -gt 0 ]; then git push --atomic origin "${tags[@]}"; fi
-          while read -r sha branch; do
-            test "$(git ls-remote origin "refs/tags/archive/2026-12-20/$branch" | cut -f1)" = "$sha"
-          done < /tmp/skm-refs
-          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$main_before"
-          test "$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '.[].number' | wc -l)" = 0
-          git push --atomic "${leases[@]}" origin "${deletes[@]}"
-          while read -r sha branch; do
-            test -z "$(git ls-remote origin "refs/heads/$branch")"
-            test "$(git ls-remote origin "refs/tags/archive/2026-12-20/$branch" | cut -f1)" = "$sha"
-          done < /tmp/skm-refs
-          echo "23 branch heads archived with their exact SHA; main unchanged."
+          git push origin "$GITHUB_SHA:$tag"
+          test "$(git ls-remote origin "$tag" | cut -f1)" = "$GITHUB_SHA"
+          git push --atomic "--force-with-lease=$candidate:$main" "--force-with-lease=$work:$GITHUB_SHA" origin ":$candidate" ":$work"
+          git ls-remote --heads origin
