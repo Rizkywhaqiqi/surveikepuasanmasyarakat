@@ -28,7 +28,7 @@ Main baseline `6229a1aa80ffbf5bba141ceb15cb4393495d7adb`. 24 branch terdaftar (2
 | release/skm-worker-hostname | `137e174b6f67` | Commit unik; arsipkan dahulu |
 | release/v1-nextjs | `b2588de0125a` | Sudah tercakup main |
 
-Branch dengan commit unik tidak boleh dihapus sampai tag/archive terverifikasi. Jangan rewrite histori. Branch yang sudah tercakup dapat dihapus melalui GitHub Branches setelah cek PR terbuka dan SHA terakhir. 
+Seluruh 23 branch historis diarsipkan dengan tag `archive/2026-12-20/<nama-branch>`; SHA tag diverifikasi sama dengan head branch sebelum penghapusan refs. Tidak ada PR terbuka saat audit. Penghapusan refs dilakukan atomik; histori commit tidak ditulis ulang. Workflow satu kali hanya berada pada branch maintenance terpisah (tidak masuk main). Audit: https://github.com/Rizkywhaqiqi/surveikepuasanmasyarakat/actions/runs/50579972873. Tag ini untuk pemulihan kode, bukan backup data. 
 
 ## Cloudflare
 Production `survei` Release 56 tidak di-deploy ulang. Pilot `survei-rust-pilot` tidak memiliki dependency service binding/route/cron terdeteksi, flag submit 0 dan host Neon berbeda; 10 invocation setelah deploy Release 56. Workers.dev dan preview pilot dinonaktifkan reversibel, kode dan secrets tetap tersimpan. Konfigurasi production dan preview tidak diubah. Trigger lama `c949ef57-e742-480e-a9a4-e3377aab0e87` ditemukan melalui script tag production. Deploy command hanya echo (no-op); branch_includes dipindahkan dari main ke `disabled-legacy-build` (branch tidak ada) dan diverifikasi. Tidak ada deploy hook pada kedua Worker atau trigger pilot. Jangan membuat branch bernama tersebut. 
