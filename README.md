@@ -5,7 +5,7 @@ Survey publik: https://survei.rsudsmj1.workers.dev/ · Admin/Monitoring: https:/
 
 ## 1. Satu alur maintenance
 
-GitHub `main` → GitHub Actions (build + tes data sintetis + artefak) → persetujuan operator → Worker `survei` → Neon `production/dbsurvei`. Tidak ada deployment otomatis dari workflow. Worker `survei-rust-pilot` adalah arsip pengujian dan akses publiknya dinonaktifkan; jangan gunakan sebagai tujuan deployment. Jangan membuat Worker baru setiap pembaruan. Branch kerja sementara boleh dibuat, lalu digabungkan setelah tes dan dihapus hanya setelah commit tersimpan.
+GitHub `main` → GitHub Actions (build + tes data sintetis + artefak) → Cloudflare Workers Builds (menunggu kedua job sukses pada SHA yang sama) → upload versi, pemeriksaan binding dan smoke GET → Worker `survei` → Neon `production/dbsurvei`. Workflow GitHub sendiri tidak memiliki token Cloudflare dan tidak melakukan deploy. Worker `survei-rust-pilot` adalah arsip pengujian dan akses publiknya dinonaktifkan; jangan gunakan sebagai tujuan deployment. Jangan membuat Worker baru setiap pembaruan. Branch kerja sementara boleh dibuat, lalu digabungkan setelah tes dan dihapus hanya setelah commit tersimpan.
 
 Baseline rilis aktif: commit `6229a1aa80ffbf5bba141ceb15cb4393495d7adb`; Cloudflare versi `a8691093-519d-40b5-b6d1-e3c0bd888402` (100%). Versi rollback sebelumnya: `ff10d593-85a1-4873-9a3c-6aa32f0defb8`. Release aplikasi bukan versi kuesioner; data SKM v.0/v.1 tetap dibaca.
 
@@ -20,7 +20,8 @@ Baseline rilis aktif: commit `6229a1aa80ffbf5bba141ceb15cb4393495d7adb`; Cloudfl
 | `migration/browser-tests/`, `migration/sql-tests/` | Regresi browser dan PostgreSQL sintetis (PGlite) |
 | `wrangler.jsonc` | Satu konfigurasi deploy production dari root |
 | `migration/backend/wrangler.test.jsonc` | Lokal saja, default-off, tanpa secrets production |
-| `.github/workflows/skm-production-check.yml` | Satu workflow paket dan regresi (tanpa deploy) |
+| `.github/workflows/skm-production-check.yml` | Satu workflow paket dan regresi (tanpa deploy langsung) |
+| `scripts/cloudflare-build.sh`, `scripts/cloudflare-release.mjs` | Build, gate SHA dan CI, pemeriksaan versi/binding, smoke read-only, aktivasi dan rollback |
 
 ## 3. Build dan pengujian
 
@@ -62,9 +63,9 @@ Format connection string: `postgresql://ROLE:PASSWORD@HOST/dbsurvei?sslmode=requ
 
 ## 5. Cloudflare dan deployment
 
-Pilih akun RSUD yang menaungi hostname `rsudsmj1.workers.dev`, Worker **survei**. Konfigurasi root menyalin routing aset dan lima rate limiter Release 56, flag fitur aktif, compatibility date/flag; bila pindah akun sesuaikan hostname Neon yang benar dan identitas resource sebelum build. Jangan mengaktifkan pilot. Sebelum upload bandingkan semua binding dan secrets (nama saja), pastikan route publik dan API/admin menuju Worker, bukan static SPA untuk endpoint terlindungi. Pastikan tidak ada Cloudflare Builds OpenNext lama yang aktif.
+Pilih akun RSUD yang menaungi hostname `rsudsmj1.workers.dev`, Worker **survei**. Konfigurasi root menyalin routing aset dan lima rate limiter Release 56, flag fitur aktif, compatibility date/flag; bila pindah akun sesuaikan hostname Neon yang benar dan identitas resource sebelum build. Jangan mengaktifkan pilot. Sebelum upload bandingkan semua binding dan secrets (nama saja), pastikan route publik dan API/admin menuju Worker, bukan static SPA untuk endpoint terlindungi. Pastikan trigger Workers Builds hanya mengikuti `main` dengan build command `bash scripts/cloudflare-build.sh` dan deploy command `node scripts/cloudflare-release.mjs deploy`. Jangan aktifkan OpenNext atau pilot. Script gagal tertutup jika tes, SHA, token, binding, preview atau smoke tidak cocok; rollback aplikasi dilakukan jika smoke production gagal setelah aktivasi.
 
-1. Pastikan commit main sudah lulus GitHub Actions dan checksum artefak cocok.
+1. Push commit yang telah ditinjau ke main. Workers Builds membangun paket yang sama secara independen dan menunggu GitHub Actions `verify` dan `package` lulus untuk SHA commit tersebut. Langkah manual di bawah hanya untuk pemulihan atau override yang terkontrol, bukan alur normal.
 2. Build menggunakan langkah 3 di clone bersih; jalankan dry-run.
 3. Operator yang berwenang memilih akun benar (`npx wrangler whoami`). Staging versi baru (tidak langsung mengalihkan traffic): `npx wrangler versions upload --config wrangler.jsonc`. **Periksa** secrets versi baru sudah lengkap; bila tidak, hentikan dan gunakan jalur API deployment yang mempertahankan secret binding atau mekanisme versions secret. Jangan menimpa secrets dengan nilai kosong. Jangan uji tulis lewat preview yang memakai database nyata.
 4. Cloudflare > Worker survei > Deployments: verifikasi versi baru dan lakukan aktivasi manual hanya bila semua tes lulus, dengan rencana rollback. Jangan gunakan `opennextjs-cloudflare deploy` atau deploy pilot.

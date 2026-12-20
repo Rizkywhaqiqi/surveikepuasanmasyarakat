@@ -18,6 +18,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Test deployment guards (offline)
+        run: |
+          node --check scripts/cloudflare-release.mjs
+          bash -n scripts/cloudflare-build.sh
+          node scripts/cloudflare-release.mjs --self-test
       - name: Rust tests and WASM check
         run: |
           rustup target add wasm32-unknown-unknown
