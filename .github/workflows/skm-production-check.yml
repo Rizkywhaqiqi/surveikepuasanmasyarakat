@@ -1,7 +1,10 @@
-name: SKM tablet regression (synthetic only)
+name: SKM production verification (no deploy)
 on:
   push:
-    branches: [feature/skm-tablet-monitoring-20261219, feature/skm-ui-polish]
+    branches: [main, 'maintenance/**', 'feature/**', 'fix/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -45,10 +48,7 @@ jobs:
         if: always()
         run: |
           npm ci --prefix migration/sql-tests
-          node migration/sql-tests/management.test.mjs
-          node migration/sql-tests/report.test.mjs
-          node migration/sql-tests/edit-form-version.test.mjs
-          node migration/sql-tests/modern-submission.test.mjs
+          npm test --prefix migration/sql-tests
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -76,6 +76,8 @@ jobs:
           npm ci
           npm ci --prefix migration/frontend
           npm run build --prefix migration/frontend
+          WRANGLER_SEND_METRICS=false npm run check:package
+          bash migration/backend/runtime-smoke.sh
           mkdir -p release/worker
           cp migration/backend/build/worker/{shim.mjs,index.js,index_bg.wasm,lean.js,lean_bg.wasm} release/worker/
           cp -r migration/frontend/dist release/

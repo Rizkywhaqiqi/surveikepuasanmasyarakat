@@ -3,14 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "typecheck": "tsc --noEmit",
-    "build:worker": "opennextjs-cloudflare build",
-    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "test": "node --test tests/*.test.mjs"
+    "dev": "npm run dev --prefix migration/frontend",
+    "build": "npm run build --prefix migration/frontend",
+    "build:worker": "bash migration/backend/build.sh",
+    "preview": "npm run preview --prefix migration/frontend",
+    "test": "bash migration/check.sh",
+    "test:legacy": "node --test tests/*.test.mjs",
+    "check:package": "wrangler deploy --dry-run --config wrangler.jsonc --outdir /tmp/skm-dry-run"
   },
   "dependencies": {
     "next": "^16.0.0",

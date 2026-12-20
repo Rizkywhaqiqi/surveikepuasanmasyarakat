@@ -1,45 +1,40 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
   "name": "survei",
-  "main": ".open-next/worker.js",
-  "compatibility_date": "2026-12-01",
+  "main": "migration/backend/build/worker/shim.mjs",
+  "compatibility_date": "2026-12-17",
   "compatibility_flags": [
-    "nodejs_compat",
-    "global_fetch_strictly_public"
+    "fetch_redirect_error"
   ],
+  "workers_dev": true,
+  "preview_urls": true,
   "assets": {
-    "directory": ".open-next/assets",
-    "binding": "ASSETS"
+    "directory": "migration/frontend/dist",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/*",
+      "!/assets/*",
+      "!/logo-kayong-utara.webp",
+      "!/survey-hero.svg",
+      "!/survey-mark.svg"
+    ]
   },
-  "placement": {
-    "region": "aws:ap-southeast-1"
+  "vars": {
+    "PILOT_DATABASE_HOST": "ep-aged-breeze-biqbpvea.c-5.ap-southeast-1.aws.neon.tech",
+    "PILOT_ENABLE_SURVEY_CONFIG": "1",
+    "PILOT_ENABLE_SUBMISSION": "1",
+    "PILOT_ENABLE_MODERN": "1",
+    "PILOT_ENABLE_AUTH": "1",
+    "PILOT_ENABLE_REPORT": "1",
+    "PILOT_ENABLE_MANAGEMENT": "1"
   },
-  "observability": {
-    "enabled": true,
-    "head_sampling_rate": 1,
-    "logs": {
-      "enabled": true,
-      "invocation_logs": false
-    },
-    "traces": {
-      "enabled": false
-    }
-  },
-  "keep_vars": true,
   "ratelimits": [
     {
-      "name": "LOGIN_LIMITER",
-      "namespace_id": "1001",
+      "name": "REPORT_LIMITER",
+      "namespace_id": "1004",
       "simple": {
-        "limit": 10,
-        "period": 60
-      }
-    },
-    {
-      "name": "SURVEY_LIMITER",
-      "namespace_id": "1002",
-      "simple": {
-        "limit": 120,
+        "limit": 180,
         "period": 60
       }
     },
@@ -52,12 +47,41 @@
       }
     },
     {
-      "name": "REPORT_LIMITER",
-      "namespace_id": "1004",
+      "name": "SURVEY_LIMITER",
+      "namespace_id": "1002",
+      "simple": {
+        "limit": 120,
+        "period": 60
+      }
+    },
+    {
+      "name": "LOGIN_LIMITER",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    },
+    {
+      "name": "BACKUP_LIMITER",
+      "namespace_id": "1005",
       "simple": {
         "limit": 180,
         "period": 60
       }
     }
-  ]
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": false
+    },
+    "traces": {
+      "enabled": false,
+      "head_sampling_rate": 1
+    }
+  }
 }

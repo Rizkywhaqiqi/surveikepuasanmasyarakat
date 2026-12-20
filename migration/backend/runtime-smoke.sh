@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 log="$(mktemp)"
 export WRANGLER_SEND_METRICS=false
 port=8791
-../../node_modules/.bin/wrangler dev --config wrangler.jsonc --ip 127.0.0.1 --port "$port" >"$log" 2>&1 &
+../../node_modules/.bin/wrangler dev --config wrangler.test.jsonc --ip 127.0.0.1 --port "$port" >"$log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; cat "$log"; rm -f "$log"' EXIT
 base="http://127.0.0.1:$port"
